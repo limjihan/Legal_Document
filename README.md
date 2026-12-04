@@ -67,6 +67,29 @@ js/cases/case01-boramae.js  제1화 사건 데이터
 2. `index.html`에서 `js/cases/case01-boramae.js`를 불러오는 줄 아래에 새 파일의 `<script>`를 추가합니다.
 3. 주소 끝에 `#사건id`를 붙이면 그 사건이 열립니다(예: `index.html#boramae`). 없으면 첫 번째 사건이 열립니다.
 
+## 웹에 배포하기 (casflow.kr)
+
+GitHub Pages로 무료 배포합니다. 정적 파일뿐이라 빌드 과정은 없습니다. 저장소 루트의 `CNAME` 파일이 연결할 도메인(`casflow.kr`)이고, `.nojekyll`은 GitHub의 Jekyll 처리를 건너뛰게 합니다.
+
+1. `main` 브랜치에 코드를 올립니다. 이후 `main`에 push할 때마다 몇 분 뒤 사이트에 자동 반영됩니다.
+2. 저장소 **Settings → Pages**에서 Source를 `Deploy from a branch`, Branch를 `main`과 `/ (root)`로 저장합니다.
+3. 같은 화면의 **Custom domain**에 `casflow.kr`가 들어가 있는지 확인합니다(없으면 입력 후 Save). DNS보다 이 단계를 먼저 해야 합니다.
+4. 도메인을 산 곳(가비아, 후이즈, 카페24 등)의 DNS 관리에서 아래 레코드를 추가합니다. 기존에 `@`나 `www`에 걸린 A·CNAME 레코드(주차 페이지 등)가 있으면 지웁니다.
+
+   | 타입 | 호스트 | 값 |
+   |---|---|---|
+   | A | @ | 185.199.108.153 |
+   | A | @ | 185.199.109.153 |
+   | A | @ | 185.199.110.153 |
+   | A | @ | 185.199.111.153 |
+   | CNAME | www | limjihan.github.io |
+
+   IPv6도 쓰려면 AAAA 레코드 4개(`2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`)를 더합니다.
+5. DNS가 반영되면(보통 몇 분, 길면 하루) Settings → Pages에서 **Enforce HTTPS**를 켭니다.
+6. 권장: GitHub 프로필의 **Settings → Pages → Add a domain**에서 `casflow.kr`를 인증하면(안내되는 TXT 레코드 추가) 다른 사람이 이 도메인을 가로챌 수 없습니다.
+
+게임을 `game.casflow.kr` 같은 하위 도메인에 두려면 `CNAME` 파일 내용을 그 주소로 바꾸고, DNS에는 A 레코드 대신 `CNAME game → limjihan.github.io` 하나만 추가합니다.
+
 ## 안내
 
 실제 판례(대법원 2004. 6. 24. 선고 2002도995 판결)를 바탕으로 재구성한 교육용 게임입니다. 인물 이름은 가명이고, 대사와 증거 문서의 세부 내용은 게임을 위해 각색했습니다. 엔딩 화면의 "실제 사건의 판결"만 실제 기록을 따릅니다.
