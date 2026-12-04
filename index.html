@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legal Document</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-tab="doc">
+
+<header class="bar">
+  <p class="brand"><b>Legal Document</b><span id="bar-case">제1화 보라매병원 사건</span></p>
+  <div class="bar-tools">
+    <button type="button" class="ghost" id="btn-help">진행 방법</button>
+    <button type="button" class="ghost" id="btn-reset">처음부터</button>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="자리 이동">
+  <button type="button" id="tab-pros" data-tab="pros" aria-controls="pane-pros" aria-pressed="false">검사석 <span class="pip" id="pip-pros">2</span></button>
+  <button type="button" id="tab-doc" data-tab="doc" aria-controls="pane-doc" aria-pressed="true">공판기록</button>
+  <button type="button" id="tab-def" data-tab="def" aria-controls="pane-def" aria-pressed="false">변호인석 <span class="pip" id="pip-def">2</span></button>
+</nav>
+
+<div class="court">
+
+  <aside class="pane pros" id="pane-pros" aria-label="검사석">
+    <div class="plate">
+      <svg class="face" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="32" fill="#5b3d2c"/>
+        <path d="M9 64c2-13 10-20 23-20s21 7 23 20z" fill="#120d0a"/>
+        <path d="M26.5 44l5.5 9 5.5-9z" fill="#f4efe8"/>
+        <path d="M31 47h2l1.2 8.5h-4.4z" fill="#b3141b"/>
+        <rect x="28" y="35" width="8" height="9" rx="3" fill="#cf9a72"/>
+        <ellipse cx="32" cy="27" rx="11" ry="12.5" fill="#e6b68d"/>
+        <path d="M21 26c-1-9 4-14 11-14s12.5 4.5 11 13c-3-4.5-8-6.5-14-5.5-3.5.8-6 3.3-8 6.5z" fill="#1c1511"/>
+        <g fill="none" stroke="#1c1511" stroke-width="1.6"><circle cx="27.4" cy="28.5" r="3.4"/><circle cx="36.6" cy="28.5" r="3.4"/><path d="M30.8 28.4h2.4"/></g>
+      </svg>
+      <p><span>검사</span><b id="pros-name">윤태경</b></p>
+    </div>
+    <section class="gist" aria-labelledby="pros-gist-h">
+      <h2 id="pros-gist-h">검사 요지</h2>
+      <div id="pros-gist"></div>
+    </section>
+    <section class="ask" aria-label="검사 신문">
+      <button type="button" class="ask-toggle" id="pros-toggle" data-side="pros" aria-expanded="false" aria-controls="pros-qs">검사에게 질문 <span id="pros-left">남은 질문 2회</span></button>
+      <div class="qs" id="pros-qs" hidden></div>
+      <ol class="log" id="pros-log"></ol>
+    </section>
+  </aside>
+
+  <main class="desk" id="pane-doc" aria-label="공판기록">
+    <nav class="docnav" aria-label="기록 목차">
+      <button type="button" data-go="sec-facts">사건 개요</button>
+      <button type="button" data-go="sec-people">당사자</button>
+      <button type="button" data-go="sec-charge">공소사실</button>
+      <button type="button" data-go="sec-ev">증거 목록</button>
+      <button type="button" data-go="sec-issues">검토 사항</button>
+    </nav>
+    <div class="sheets">
+      <section class="sheet" aria-label="기록 1쪽">
+        <header class="cover">
+          <p class="court-name" id="doc-court"></p>
+          <h1>공판기록</h1>
+          <p class="case-name" id="doc-case"></p>
+          <table class="cover-t"><tbody id="doc-cover"></tbody></table>
+          <span class="stamp" aria-hidden="true">기록</span>
+        </header>
+        <h2 id="sec-facts">1. 사건의 개요</h2>
+        <p id="doc-summary"></p>
+        <ol class="timeline" id="doc-timeline"></ol>
+        <p class="folio">- 1 -</p>
+      </section>
+
+      <section class="sheet" aria-label="기록 2쪽">
+        <h2 id="sec-people">2. 당사자 및 관계</h2>
+        <div class="rel" id="doc-rel"></div>
+        <dl class="counsel" id="doc-counsel"></dl>
+        <h2 id="sec-charge">3. 공소사실과 적용 법조</h2>
+        <p id="doc-charge"></p>
+        <table class="laws"><tbody id="doc-laws"></tbody></table>
+        <p class="folio">- 2 -</p>
+      </section>
+
+      <section class="sheet" aria-label="기록 3쪽">
+        <h2 id="sec-ev">4. 증거 목록</h2>
+        <p>증거마다 존재 여부와 상태를 적었다. 상태는 증거의 정확성과 신뢰성을 뜻한다.</p>
+        <dl class="legend" id="doc-legend"></dl>
+        <div class="tbl">
+          <table class="ev">
+            <thead><tr><th scope="col">번호</th><th scope="col">증거와 내용</th><th scope="col">여부</th><th scope="col">상태</th><th scope="col">정확성·신뢰성</th></tr></thead>
+            <tbody id="doc-ev"></tbody>
+          </table>
+        </div>
+        <h2 id="sec-issues">5. 재판부 검토 사항</h2>
+        <ol class="issues" id="doc-issues"></ol>
+        <p class="disclaimer" id="doc-note"></p>
+        <p class="folio">- 3 -</p>
+      </section>
+    </div>
+  </main>
+
+  <aside class="pane def" id="pane-def" aria-label="변호인석">
+    <div class="plate">
+      <svg class="face" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="32" fill="#5b3d2c"/>
+        <path d="M9 64c2-13 10-20 23-20s21 7 23 20z" fill="#120d0a"/>
+        <path d="M26.5 44l5.5 8 5.5-8z" fill="#f4efe8"/>
+        <rect x="28" y="35" width="8" height="9" rx="3" fill="#c48a62"/>
+        <ellipse cx="32" cy="27" rx="11" ry="12.5" fill="#d99f77"/>
+        <path d="M19.5 33c-2-12 3.5-20.5 12.5-20.5S46.5 20 44.5 33c-1.5-7-5.5-11.5-12.5-12.5-5 1.5-9.5 6-12.5 12.5z" fill="#2a1d17"/>
+        <circle cx="44.5" cy="16.5" r="5.2" fill="#2a1d17"/>
+      </svg>
+      <p><span>변호인</span><b id="def-name">오세린</b></p>
+    </div>
+    <section class="gist" aria-labelledby="def-gist-h">
+      <h2 id="def-gist-h">피고인 변호인 요지</h2>
+      <div id="def-gist"></div>
+    </section>
+    <section class="ask" aria-label="변호인 신문">
+      <button type="button" class="ask-toggle" id="def-toggle" data-side="def" aria-expanded="false" aria-controls="def-qs">변호인에게 질문 <span id="def-left">남은 질문 2회</span></button>
+      <div class="qs" id="def-qs" hidden></div>
+      <ol class="log" id="def-log"></ol>
+    </section>
+  </aside>
+
+  <div class="final-wrap">
+    <button type="button" class="final" id="btn-final">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="3" y="5.5" width="10" height="5" rx="1.2" transform="rotate(-45 8 8)"/><rect x="7" y="12.3" width="13" height="2.4" rx="1.2" transform="rotate(45 13.5 13.5)"/><rect x="2" y="19.5" width="10" height="2.5" rx="1"/></g></svg>
+      <span id="final-l">최종 판결</span>
+    </button>
+  </div>
+</div>
+
+<p class="sr" id="sr" aria-live="polite"></p>
+
+<dialog id="dlg-intro" aria-labelledby="intro-h">
+  <form method="dialog" class="dlg">
+    <h2 id="intro-h">제1화 보라매병원 사건</h2>
+    <p class="sub" id="intro-sub"></p>
+    <p class="intro-lead" id="intro-lead"></p>
+    <p class="intro-role">당신은 이 사건의 재판장입니다.</p>
+    <ol class="rules">
+      <li>가운데 공판기록에서 사건의 개요, 당사자 관계, 증거의 여부와 상태(최상·상·하)를 확인하세요.</li>
+      <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 그중 하나는 판단을 흐리는 질문입니다.</li>
+      <li>준비가 되면 오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고하세요.</li>
+    </ol>
+    <p class="dlg-note" id="intro-note"></p>
+    <div class="dlg-foot"><button class="primary" id="intro-go" value="go">개정합니다</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-verdict" aria-labelledby="v-h">
+  <form method="dialog" class="dlg">
+    <h2 id="v-h">판결 선고</h2>
+    <p class="sub">다섯 가지 주문 가운데 하나를 고르세요.</p>
+    <p class="v-warn" id="v-warn" hidden></p>
+    <fieldset class="opts" id="v-list"></fieldset>
+    <div class="v-foot" id="v-choose">
+      <button class="plain" value="cancel">닫기</button>
+      <button type="button" class="primary" id="v-next" disabled>이 주문으로 선고</button>
+    </div>
+    <div class="v-foot" id="v-confirm" hidden>
+      <p id="v-confirm-t"></p>
+      <button type="button" class="plain" id="v-back">다시 생각하기</button>
+      <button type="button" class="primary" id="v-go">선고합니다</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-reset" aria-labelledby="reset-h">
+  <form method="dialog" class="dlg">
+    <h2 id="reset-h">처음부터 다시 할까요?</h2>
+    <p class="sub">지금까지 한 질문과 선고가 모두 지워집니다. 모은 엔딩은 남습니다.</p>
+    <div class="dlg-foot">
+      <button class="plain" value="cancel">취소</button>
+      <button type="button" class="primary" id="reset-go">다시 시작</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="gavel" id="gavel" hidden aria-hidden="true">
+  <svg viewBox="0 0 400 300">
+    <defs>
+      <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a6844"/><stop offset="1" stop-color="#4a2c1b"/></linearGradient>
+      <linearGradient id="gh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4f2f1d"/><stop offset=".45" stop-color="#a06d47"/><stop offset="1" stop-color="#43271a"/></linearGradient>
+    </defs>
+    <ellipse cx="200" cy="274" rx="146" ry="14" fill="#000" opacity=".5"/>
+    <path d="M90 236v24c0 10 49 18 110 18s110-8 110-18v-24z" fill="#3a2316"/>
+    <ellipse cx="200" cy="236" rx="110" ry="18" fill="url(#gw)"/>
+    <ellipse cx="200" cy="234" rx="102" ry="13" fill="none" stroke="#d29a6c" stroke-opacity=".45" stroke-width="2"/>
+    <g class="hammer">
+      <rect x="226" y="146" width="132" height="14" rx="7" fill="url(#gw)"/>
+      <circle cx="358" cy="153" r="10" fill="#43271a"/>
+      <rect x="168" y="118" width="64" height="100" rx="12" fill="url(#gh)"/>
+      <rect x="168" y="134" width="64" height="8" fill="#c9a45c"/>
+      <rect x="168" y="194" width="64" height="8" fill="#c9a45c"/>
+      <rect x="174" y="122" width="6" height="92" rx="3" fill="#fff" opacity=".2"/>
+    </g>
+  </svg>
+  <p class="bang"><span>탕</span><span>탕</span><span>탕</span></p>
+</div>
+
+<dialog id="dlg-ending" class="full" aria-labelledby="end-h">
+  <div class="end">
+    <div class="end-body">
+      <header class="end-top">
+        <div class="end-seal" id="end-seal"></div>
+        <div>
+          <p class="end-k" id="end-k"></p>
+          <h2 id="end-h"></h2>
+        </div>
+      </header>
+      <figure class="clip">
+        <p class="clip-d" id="clip-d"></p>
+        <h3 id="clip-h"></h3>
+        <p class="clip-s" id="clip-s"></p>
+      </figure>
+      <div class="story" id="end-story"></div>
+      <section>
+        <h3>당신이 선고한 주문</h3>
+        <div id="end-order"></div>
+        <p class="end-review" id="end-review"></p>
+      </section>
+      <section>
+        <h3>재판 복기</h3>
+        <div id="end-qs"></div>
+      </section>
+      <section>
+        <h3>실제 사건의 판결</h3>
+        <ol class="timeline actual" id="end-actual"></ol>
+      </section>
+      <section>
+        <h3>생각해 볼 문제</h3>
+        <ol class="issues" id="end-think"></ol>
+      </section>
+      <section>
+        <h3>모은 엔딩 <span id="end-count"></span></h3>
+        <ol class="slots" id="end-slots"></ol>
+      </section>
+    </div>
+    <footer class="end-foot">
+      <button type="button" class="plain" id="end-close">기록 다시 보기</button>
+      <button type="button" class="primary" id="end-again">다시 재판하기</button>
+    </footer>
+  </div>
+</dialog>
+
+<script src="js/cases/case01-boramae.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
