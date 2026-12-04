@@ -2,6 +2,8 @@
 
 판사가 되어 재판을 이끄는 텍스트 웹게임입니다. 공판기록을 읽고, 검사와 변호인에게 질문한 뒤, 다섯 가지 주문 가운데 하나를 선고합니다. 선고한 주문에 따라 네 가지 엔딩 중 하나를 보게 됩니다.
 
+바로 플레이: https://limjihan.github.io/Legal_Document/
+
 ## 실행
 
 빌드 과정이 없습니다. `index.html`을 브라우저로 열면 바로 플레이할 수 있습니다. 로컬 서버로 띄우려면 저장소 폴더에서 아래를 실행하고 http://localhost:8000 을 엽니다.
@@ -67,28 +69,11 @@ js/cases/case01-boramae.js  제1화 사건 데이터
 2. `index.html`에서 `js/cases/case01-boramae.js`를 불러오는 줄 아래에 새 파일의 `<script>`를 추가합니다.
 3. 주소 끝에 `#사건id`를 붙이면 그 사건이 열립니다(예: `index.html#boramae`). 없으면 첫 번째 사건이 열립니다.
 
-## 웹에 배포하기 (casflow.kr)
+## 배포
 
-GitHub Pages로 무료 배포합니다. 정적 파일뿐이라 빌드 과정은 없습니다. 저장소 루트의 `CNAME` 파일이 연결할 도메인(`casflow.kr`)이고, `.nojekyll`은 GitHub의 Jekyll 처리를 건너뛰게 합니다.
+GitHub Pages가 `main` 브랜치의 파일을 그대로 올립니다(Settings → Pages: `Deploy from a branch`, `main`, `/ (root)`). 정적 파일뿐이라 빌드 과정이 없고, `.nojekyll`은 GitHub의 Jekyll 처리를 건너뛰게 합니다. `main`에 push하면 몇 분 안에 사이트에 반영됩니다.
 
-1. `main` 브랜치에 코드를 올립니다. 이후 `main`에 push할 때마다 몇 분 뒤 사이트에 자동 반영됩니다.
-2. 저장소 **Settings → Pages**에서 Source를 `Deploy from a branch`, Branch를 `main`과 `/ (root)`로 저장합니다.
-3. 같은 화면의 **Custom domain**에 `casflow.kr`가 들어가 있는지 확인합니다(없으면 입력 후 Save). DNS보다 이 단계를 먼저 해야 합니다.
-4. 도메인을 산 곳(가비아, 후이즈, 카페24 등)의 DNS 관리에서 아래 레코드를 추가합니다. 기존에 `@`나 `www`에 걸린 A·CNAME 레코드(주차 페이지 등)가 있으면 지웁니다.
-
-   | 타입 | 호스트 | 값 |
-   |---|---|---|
-   | A | @ | 185.199.108.153 |
-   | A | @ | 185.199.109.153 |
-   | A | @ | 185.199.110.153 |
-   | A | @ | 185.199.111.153 |
-   | CNAME | www | limjihan.github.io |
-
-   IPv6도 쓰려면 AAAA 레코드 4개(`2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`)를 더합니다.
-5. DNS가 반영되면(보통 몇 분, 길면 하루) Settings → Pages에서 **Enforce HTTPS**를 켭니다.
-6. 권장: GitHub 프로필의 **Settings → Pages → Add a domain**에서 `casflow.kr`를 인증하면(안내되는 TXT 레코드 추가) 다른 사람이 이 도메인을 가로챌 수 없습니다.
-
-게임을 `game.casflow.kr` 같은 하위 도메인에 두려면 `CNAME` 파일 내용을 그 주소로 바꾸고, DNS에는 A 레코드 대신 `CNAME game → limjihan.github.io` 하나만 추가합니다.
+나중에 casflow.kr 같은 개인 도메인을 붙이려면 Settings → Pages의 Custom domain에 도메인을 먼저 넣은 뒤, 도메인 업체 DNS에 A 레코드 4개(`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`)와 `www` CNAME(`limjihan.github.io`)을 추가합니다. 자세한 방법은 [GitHub 문서](https://docs.github.com/ko/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)에 있습니다.
 
 ## 안내
 
