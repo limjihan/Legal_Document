@@ -6,7 +6,9 @@
  * 사건에 call 이 있으면 재판 중에 청탁 전화가 걸려 온다(받기·거절 → 승낙·거절 → 감찰, 거래, 협박).
  * 사건에 promoDeal 이 있고 판사가 승진대상자에서 제외되어 있으면 변호인석에 ‘승진 청탁하기’가 뜬다
  * (메신저로 청탁 → 무죄를 선고하면 승진, 또는 감찰에 걸려 뒷돈 나누기 → 승진이나 중징계).
+ * 그 재판을 한 번 끝낸 뒤 다시 할 때와 관리자 계정에서는 제외 여부와 상관없이 뜬다.
  * 끝낸 재판은 5분 동안 다시 할 수 없고, 보통 클리어 이상으로 끝내야 다음 재판이 열린다(js/career.js).
+ * 설정의 코드 입력에 관리자 코드를 넣으면 관리자 계정이 되어 이 두 제한이 풀린다.
  */
 {
   const CASES = (window.LD_CASES || []).filter(c => c && c.id && c.pros && c.def && c.verdicts && c.endings);
@@ -146,8 +148,13 @@
     renderQs(side);
   }
 
-  /* 승진 청탁하기: 승진대상자에서 제외되어 있을 때(이미 청탁했으면 그대로) 변호인석에 뜬다 */
-  const promoShown = () => !!CASE.promoDeal && !over() && (S.promo === 'asked' || CAREER.profile().hold);
+  /* 승진 청탁하기: 승진대상자에서 제외되어 있을 때 변호인석에 뜬다. 이미 청탁했거나, 이 재판을 한 번 끝낸 뒤 다시 하거나,
+     관리자 계정이면 제외 여부와 상관없이 뜬다(제외가 풀린 뒤 다시 해도 버튼이 사라지지 않는다). */
+  function promoShown() {
+    if (!CASE.promoDeal || over()) return false;
+    const P = CAREER.profile();
+    return S.promo === 'asked' || P.hold || P.admin || CAREER.played(CASE.id);
+  }
 
   function renderQs(side) {
     const P = CASE[side], asked = S.asked[side], left = MAX_Q - asked.length;
@@ -277,7 +284,12 @@
   const pleases = id => !!(CASE.promoDeal && (CASE.promoDeal.acquit || []).includes(id));
 
   /* 재판이 끝나기 전에 한 약속: 소속사와의 거래·협박, 승진 청탁. 판결 선고 창, 위쪽 막대, 처음부터 창이 같이 쓴다. */
-  const promoWarn = () => String(CASE.promoDeal.warn || '').replace('{up}', ro(upName() || '위 자리'));
+  /* 이 사건이 지금 재판부의 재판인가(아니면 청탁이 통해도 자리는 그대로다) */
+  const caseHere = () => { const s = CASE.slot, p = CAREER.post(); return !!s && s.court === p.courtId && s.div === p.div; };
+  const promoWarn = () => {
+    const D = CASE.promoDeal;
+    return !caseHere() && D.warnPast ? D.warnPast : String(D.warn || '').replace('{up}', ro(upName() || '위 자리'));
+  };
   function pledge() {
     if (over()) return null;
     const C = CASE.call;
@@ -438,7 +450,13 @@
   /* ---------- 승진 청탁: 변호인과의 메신저 ----------
      첫 메시지를 보내는 순간 청탁한 것이 되고(S.promo = 'asked', 경력에도 약속으로 남는다), 그 전에는 그만둘 수 있다. */
   let chatAt = 0, chatTimer = 0;
-  const chatLine = () => CASE.promoDeal.chat[chatAt];
+  /* 대화 한 줄. {why} 에는 청탁하는 이유(승진대상자 제외 중인지에 따라)가 들어간다. */
+  function chatLine() {
+    const D = CASE.promoDeal, L = D.chat[chatAt];
+    if (!L) return null;
+    const W = D.why ? (CAREER.profile().hold ? D.why.hold : D.why.free) || '' : '';
+    return [L[0], String(L[1]).replace(/\s*\{why\}\s*/, W ? ` ${W} ` : ' ').trim()];
+  }
 
   function openChat() {
     if (!promoShown() || S.promo === 'asked' || typer) return;
@@ -699,6 +717,7 @@
     if (h.pass) return !h.replay ? '' : h.passed0 ? '이미 끝낸 재판을 다시 했습니다. ' : '이번에는 통과했습니다. ';
     if (h.passed0) return '이미 통과한 재판이라 재판 순서는 그대로입니다. ';
     const c = CASES.find(x => x.id === h.caseId), last = !!c && c.slot.no >= CAREER.SLOTS;
+    if (CAREER.profile().admin) return `보통 클리어에 못 미쳐 이 재판을 통과하지 못했습니다. 관리자 계정이라 ${last ? '' : '다음 재판도 열려 있고, '}이 재판을 바로 다시 할 수 있습니다. `;
     return `보통 클리어에 못 미쳐 ${last ? '이 재판을 통과하지 못했습니다' : '다음 재판이 열리지 않았습니다'}. ${COOL_MIN}분 뒤에 이 재판을 다시 할 수 있습니다. `;
   }
 
@@ -719,7 +738,7 @@
     if (h.move === 'hold') return `중징계를 받았지만 ${f.court} ${f.unit}보다 아래 자리는 없어, 내려가는 대신 승진대상자에서 제외되었습니다. ${gateLine(h)}${progressLine()}`;
     if (h.note === 'held') return `승진대상자에서 제외되어 이번 승진 심사에서 빠졌습니다. 이제 다시 승진대상자입니다. ${progressLine()}`;
     if (h.note === 'top') return '더 오를 자리가 없습니다. 지금 자리에서 재판을 이어 갑니다.';
-    if (!h.inNow) return `지난 재판을 다시 했습니다. 재판 순서는 그대로입니다. ${progressLine()}`;
+    if (!h.inNow) return `${h.ending === 'e5' ? '지난 시절의 재판이라 청탁이 통해도 지금 자리는 그대로입니다.' : '지난 재판을 다시 했습니다. 재판 순서는 그대로입니다.'} ${progressLine()}`;
     return gateLine(h) + progressLine();
   }
 
@@ -836,6 +855,8 @@
       nm.classList.toggle('empty', !P.name);
     });
     $('#t-court').textContent = p.court;
+    $('#t-admin').hidden = !P.admin;
+    $('#l-admin').hidden = !P.admin;
     renderBelong(P);
     $('#l-fame').className = 'fame f-' + (P.fame || 'none');
     $('#l-fame-v').textContent = CAREER.fameLabel(P.fame);
@@ -876,7 +897,7 @@
 
   /* ---------- 로비: 형사3부·2부·1부 시절의 재판 ---------- */
   const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></g></svg>';
-  const ERA_TAG = { now: '지금', past: '지난 시절', locked: '잠김' };
+  const ERA_TAG = { now: '지금', past: '지난 시절', locked: '잠김', admin: '관리자' };
 
   function slotHTML(b, s, fx) {
     const no = `<span class="d-no" aria-hidden="true">${s.no}</span><span class="sr">제${s.no}재판: </span>`;
@@ -922,7 +943,7 @@
       ? `${now.post.short} 재판을 모두 통과했지만 승진대상자에서 제외되어 있습니다. 재판을 두 번 더 통과하면 ${ro(up)} 올라갑니다.`
       : `${now.post.short} 재판을 모두 통과했습니다. 재판을 한 번 더 통과하면 ${ro(up)} 올라갑니다.`;
     else if (!now.slots.some(s => s.case)) msg = `${now.post.court} ${now.post.short}의 재판은 준비 중입니다.`;
-    else if (pr.next && pr.next.retry && pr.next.case) msg = `‘${pr.next.case.title}’ 재판을 보통 클리어 이상으로 끝내야 다음 재판이 열립니다.`;
+    else if (pr.next && pr.next.retry && pr.next.case && !CAREER.profile().admin) msg = `‘${pr.next.case.title}’ 재판을 보통 클리어 이상으로 끝내야 다음 재판이 열립니다.`;
     $('#l-msg').textContent = msg;
     const fx = flashNext && S.hr && !calm() ? S.hr : null;
     flashNext = false;
@@ -1119,7 +1140,39 @@
     $('#set-note').textContent = notes.join(' ');
     $('#t-music').hidden = !(SOUND.supported && st.on && locked);
   }
-  const openSettings = () => { syncSound(); show(dSet); };
+  /* 코드 입력: 관리자 코드를 넣고 엔터를 누르면 관리자 계정이 된다. 공백은 무시하고 ‘관리자코드’ 없이 숫자만 넣어도 된다. */
+  const ADMIN_CODES = ['관리자코드5678', '5678'];
+  const codeOf = v => String(v == null ? '' : v).normalize('NFC').replace(/\s+/g, '');
+  function syncCode(msg, kind) {
+    const on = !!CAREER.profile().admin, m = $('#code-msg');
+    $('#code-on').hidden = !on;
+    m.textContent = msg || '';
+    m.className = 'code-msg' + (kind ? ' ' + kind : '');
+    if (kind === 'err') $('#code-in').setAttribute('aria-invalid', 'true'); else $('#code-in').removeAttribute('aria-invalid');
+  }
+  /* 관리자 계정을 켜거나 끈 뒤 로비, 명패, 법정의 청탁 버튼을 다시 그린다 */
+  function afterAdmin() {
+    renderProfile();
+    if (S.screen === 'lobby') renderLobby();
+    renderQs('def');
+  }
+  function submitCode() {
+    const inp = $('#code-in'), v = codeOf(inp.value);
+    if (!v) { syncCode('코드를 입력해 주세요.', 'err'); inp.focus(); return; }
+    if (!ADMIN_CODES.includes(v)) { syncCode('맞지 않는 코드입니다.', 'err'); inp.select(); return; }
+    inp.value = '';
+    if (CAREER.profile().admin) { syncCode('이미 관리자 계정입니다.', 'ok'); return; }
+    CAREER.setAdmin(true);
+    afterAdmin();
+    syncCode('관리자 계정이 되었습니다. 3부~1부의 모든 재판이 열리고, 끝낸 재판도 바로 다시 할 수 있습니다.', 'ok');
+  }
+  function adminOff() {
+    CAREER.setAdmin(false);
+    afterAdmin();
+    syncCode('관리자 계정을 껐습니다. 통과 잠금과 5분 대기가 다시 적용됩니다.', '');
+    $('#code-in').focus();
+  }
+  const openSettings = () => { syncSound(); $('#code-in').value = ''; syncCode(); show(dSet); };
   const toggleSound = () => { SOUND.setOn(!SOUND.settings().on); syncSound(); };
 
   /* 타이틀의 글자들이 음악의 심장 박동에 맞춰 조금 흔들린다. 음악이 없으면 3.3초마다 혼자 흔들린다.
@@ -1352,6 +1405,8 @@
   $('#set-vol').addEventListener('input', e => { SOUND.setVol(e.target.value); $('#set-vol-o').textContent = `${SOUND.settings().vol}%`; });
   $('#set-on').addEventListener('click', toggleSound);
   $('#set-anim').addEventListener('click', () => { setIntroAnim(!anim.intro); syncSound(); });
+  $('#code-form').addEventListener('submit', e => { e.preventDefault(); submitCode(); });
+  $('#code-off').addEventListener('click', adminOff);
 
   /* 새 버전이 올라와도 진행 상황을 이어 가도록 상태를 넘긴다 */
   const hot = window.claude && window.claude.hot;

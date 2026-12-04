@@ -46,6 +46,7 @@
         <p class="t-post" id="t-post">형사재판3부 부장판사</p>
         <p class="t-name" id="t-name">이름 없음</p>
         <p class="t-court" id="t-court">서울북부지방법원</p>
+        <p class="t-admin" id="t-admin" hidden>관리자 계정</p>
       </div>
       <dl class="hud" aria-label="봉급과 재산">
         <div class="hud-i"><dt><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="1.9" fill="currentColor"/></svg>봉급</dt><dd id="t-pay">월 840만원</dd></div>
@@ -108,6 +109,7 @@
         <p class="l-div" id="l-div">형사3부</p>
         <p class="l-who"><span id="l-rank">부장판사</span> <b class="l-name" id="l-name">이름 없음</b></p>
         <p class="l-hold" id="l-hold" hidden><b>승진대상자 제외</b>중징계로 다음 승진 심사 한 번에서 빠집니다</p>
+        <p class="l-admin" id="l-admin" hidden><b>관리자 계정</b>모든 재판이 열려 있고, 끝낸 재판도 바로 다시 할 수 있습니다</p>
       </div>
       <div class="l-up">
         <p class="l-up-h"><span class="l-up-k" id="l-up-k">다음 승진</span><b class="l-up-to" id="l-up-to">형사2부</b><em class="l-up-pay" id="l-up-pay">봉급 월 +30만원</em></p>
@@ -552,7 +554,7 @@
         <li>가운데 공판기록에서 사건의 개요, 당사자 관계, 증거의 여부와 상태(최상·상·하)를 확인합니다.</li>
         <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 하나는 증거를 묻는 질문, 하나는 피고인의 반성, 주변 사람들의 탄원서, 공무집행방해 같은 수사 방해처럼 형을 정할 때 보는 사정(양형 사정)을 묻는 질문, 하나는 판단을 흐리는 질문입니다. 어떤 답변에는 질문하지 않은 덤 정보가 붙어 있습니다. 판단을 흐리는 정보는 아니니 참고하세요.</li>
         <li>오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고합니다. 선고 한 번이 한 달 근무이고, 그달 봉급이 재산에 더해집니다.</li>
-        <li>재판 도중에 뜻밖의 연락이 올 수도 있고, 승진대상자에서 제외된 판사의 눈에만 보이는 길도 있습니다. 어떻게 하느냐에 따라 재판의 결말이 달라집니다.</li>
+        <li>재판 도중에 뜻밖의 연락이 올 수도 있고, 승진대상자에서 제외되어야 처음 보이는 길도 있습니다. 어떻게 하느냐에 따라 재판의 결말이 달라집니다.</li>
       </ol>
     </section>
 
@@ -599,7 +601,7 @@
 </dialog>
 
 <dialog id="dlg-set" class="small" aria-labelledby="set-h">
-  <form method="dialog" class="dlg">
+  <div class="dlg">
     <h2 id="set-h">설정</h2>
     <div class="set-row">
       <label for="set-vol">음악 소리</label>
@@ -615,9 +617,21 @@
       <button type="button" class="switch" id="set-anim" role="switch" aria-checked="true" aria-labelledby="set-anim-l" aria-describedby="set-anim-d"><span class="knob" aria-hidden="true"></span><span class="sw-t" id="set-anim-t">켜짐</span></button>
     </div>
     <p class="set-help" id="set-anim-d">타이틀 화면의 흔들림, 조명과 저울의 움직임, 등장 효과를 켜고 끕니다.</p>
+    <form class="set-row set-code" id="code-form" novalidate>
+      <label for="code-in">코드 입력</label>
+      <span class="code-f">
+        <input id="code-in" name="code" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="코드를 넣고 엔터" aria-describedby="code-msg">
+        <button type="submit" class="code-go">입력</button>
+      </span>
+    </form>
+    <p class="code-msg" id="code-msg" role="status"></p>
+    <div class="code-on" id="code-on" hidden>
+      <p><b>관리자 계정</b>3부~1부의 모든 재판이 열려 있고, 끝낸 재판도 바로 다시 할 수 있습니다.</p>
+      <button type="button" class="plain" id="code-off">관리자 끄기</button>
+    </div>
     <p class="set-note" id="set-note"></p>
-    <div class="dlg-foot"><button class="primary" value="close">닫기</button></div>
-  </form>
+    <form method="dialog" class="dlg-foot"><button class="primary" value="close">닫기</button></form>
+  </div>
 </dialog>
 
 <script src="js/career.js"></script>

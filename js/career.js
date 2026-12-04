@@ -19,6 +19,8 @@
  *   - 소속사에서 받은 돈처럼 판결 밖에서 생긴 돈은 apply()의 extra, 판결 밖에서 나간 돈(뒷돈)은 costs 로 넘긴다.
  *   - marks: 재판이 끝나기 전에 한 약속(소속사와의 거래·협박, 승진 청탁). 처음부터 다시 하거나 새로고침해도 남고,
  *     그 재판을 끝내면 지워진다.
+ *   - admin: 관리자 계정(설정의 코드 입력으로 켠다). 위 재판부를 포함한 모든 재판이 열리고(통과 잠금 없음),
+ *     끝낸 재판도 5분을 기다리지 않고 바로 다시 할 수 있다. 승진·징계·봉급 규칙은 그대로다.
  */
 window.LD_CAREER = (() => {
   /* 법원 서열: 위가 높다. base는 형사재판3부 기준 월 봉급(만원). */
@@ -143,6 +145,7 @@ window.LD_CAREER = (() => {
       assets: Number.isFinite(o.assets) && o.assets >= 0 ? Math.round(o.assets) : START.assets,
       fame: !old && Object.prototype.hasOwnProperty.call(FAME, o.fame) ? o.fame : START.fame,
       hold: !old && o.hold === true,
+      admin: o.admin === true,
       trials: Number.isInteger(o.trials) && o.trials >= 0 ? o.trials : 0,
       log: old ? cleanLog(null) : cleanLog(o.log),
       marks: old ? cleanMarks(null) : cleanMarks(o.marks)
@@ -164,8 +167,9 @@ window.LD_CAREER = (() => {
   const cases = () => (Array.isArray(window.LD_CASES) ? window.LD_CASES : []);
   const caseAt = (court, div, no) => cases().find(c => c && c.slot && c.slot.court === court && c.slot.div === div && c.slot.no === no) || null;
   const record = id => P.log[id] || null;
-  /* 끝낸 재판을 다시 하기까지 남은 시간(밀리초). 시계를 되돌려도 5분을 넘지 않는다. */
+  /* 끝낸 재판을 다시 하기까지 남은 시간(밀리초). 시계를 되돌려도 5분을 넘지 않는다. 관리자 계정은 기다리지 않는다. */
   function cooldown(id, now = Date.now()) {
+    if (P.admin) return 0;
     const r = record(id);
     return r && r.at ? Math.max(0, Math.min(COOL, r.at + COOL - now)) : 0;
   }
@@ -175,21 +179,23 @@ window.LD_CAREER = (() => {
   }
 
   /* 로비에 그릴 재판부 세 개(3부, 2부, 1부 순서).
-     재판의 상태: open 열림, done 끝냄(pass 로 통과 여부), locked 잠김, soon 준비 중. cool 은 다시 하기까지 남은 시간. */
+     재판부의 상태: now 지금, past 지난 시절, locked 잠김, admin 관리자 계정이라 열린 위 재판부.
+     재판의 상태: open 열림, done 끝냄(pass 로 통과 여부), locked 잠김, soon 준비 중. cool 은 다시 하기까지 남은 시간.
+     관리자 계정에서는 통과 잠금이 없다. */
   function board() {
     const now = Date.now();
     return DIVS.slice().reverse().map(div => {
-      const state = div === P.div ? 'now' : div > P.div ? 'past' : 'locked';
+      const state = div === P.div ? 'now' : div > P.div ? 'past' : P.admin ? 'admin' : 'locked';
       const slots = [];
       let open = true;
       for (let no = 1; no <= SLOTS; no++) {
         const c = caseAt(P.court, div, no), rec = c ? record(c.id) : null;
         let status;
         if (state === 'locked') status = 'locked';
-        else if (state === 'past') status = c ? (rec ? 'done' : 'open') : 'soon';
+        else if (state !== 'now') status = c ? (rec ? 'done' : 'open') : 'soon';
         else {
           status = rec ? 'done' : !open ? 'locked' : !c ? 'soon' : 'open';
-          if (!(rec && rec.pass)) open = false;
+          if (!(rec && rec.pass) && !P.admin) open = false;
         }
         slots.push({ no, case: c, rec, status, pass: !!(rec && rec.pass), cool: c ? cooldown(c.id, now) : 0 });
       }
@@ -225,6 +231,13 @@ window.LD_CAREER = (() => {
     P.name = v;
     save();
     return true;
+  }
+
+  /* 관리자 계정을 켜고 끈다 */
+  function setAdmin(on) {
+    P.admin = !!on;
+    save();
+    return P.admin;
   }
 
   function today() {
@@ -326,8 +339,8 @@ window.LD_CAREER = (() => {
 
   return {
     COURTS, DIVS, SLOTS, COOL, START, RULES, ENDINGS, FAME, FAME_NONE, NAME_MAX,
-    won, clock, cleanName, post, nextCourt, setName, apply, revise, board, progress, outlook, describe, fameLabel,
-    cooldown, mark, marks,
+    won, clock, cleanName, post, nextCourt, setName, setAdmin, apply, revise, board, progress, outlook, describe, fameLabel,
+    cooldown, mark, marks, played: id => !!record(id),
     profile: () => Object.assign({}, P, { log: Object.assign({}, P.log), marks: Object.assign({}, P.marks) }),
     payRange: id => [pay(id, 3), pay(id, 1)]
   };
