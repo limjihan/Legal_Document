@@ -1,14 +1,14 @@
 /*
  * Legal Document: 판사가 되어 재판을 이끄는 텍스트 게임
- * 사건 데이터는 js/cases/*.js 가 window.LD_CASES 에 넣는다.
- * 판사의 이름·자리·봉급·재산은 js/career.js, 음악과 효과음은 js/sound.js 가 맡는다.
- * 주소 끝에 #사건id(예: #boramae)를 붙이면 그 사건을, 없으면 첫 번째 사건을 연다.
+ * 화면은 셋이다: 타이틀 → 로비(재판 고르기) → 법정.
+ * 사건 데이터는 js/cases/*.js 가 window.LD_CASES 에 넣고, 사건의 slot 이 로비에서의 자리를 정한다.
+ * 판사의 이름·자리·재판 순서·봉급·재산·명성은 js/career.js, 음악과 효과음은 js/sound.js 가 맡는다.
  */
 {
-  const CASES = window.LD_CASES || [];
-  const CASE = CASES.find(c => '#' + c.id === location.hash) || CASES[0];
+  const CASES = (window.LD_CASES || []).filter(c => c && c.id && c.pros && c.def && c.verdicts && c.endings);
   const CAREER = window.LD_CAREER;
   const SOUND = window.LD_SOUND;
+  let CASE = CASES[0];
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -18,18 +18,31 @@
   const ro = w => { const c = w.charCodeAt(w.length - 1) - 0xac00, j = c >= 0 && c < 11172 ? c % 28 : 0; return w + (j === 0 || j === 8 ? '로' : '으로'); };
   const todayKo = () => { const d = new Date(); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; };
 
+  /* 인트로(타이틀) 애니메이션 설정. <head>의 작은 스크립트가 첫 화면 전에 같은 값을 먼저 적용한다. */
+  const ANIM_KEY = 'ld-anim';
+  const anim = { intro: true };
+  try { const a = JSON.parse(localStorage.getItem(ANIM_KEY) || 'null'); if (a && a.intro === false) anim.intro = false; } catch (e) { /* 저장소를 쓸 수 없는 환경 */ }
+  const still = () => calm() || !anim.intro;
+  function setIntroAnim(on) {
+    anim.intro = !!on;
+    try { localStorage.setItem(ANIM_KEY, JSON.stringify(anim)); } catch (e) { /* 무시 */ }
+    document.documentElement.classList.toggle('no-intro', !anim.intro);
+  }
+  document.documentElement.classList.toggle('no-intro', !anim.intro);
+
   const MAX_Q = 2;
   const NUM = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
   const GRADE = { '최상': 'g-top', '상': 'g-mid', '하': 'g-low' };
-  const SIDE = { pros: CASE.pros, def: CASE.def };
-  const ENDING_IDS = Object.keys(CASE.endings);
+  const endingIds = () => Object.keys(CASE.endings);
 
-  const fresh = () => ({ screen: 'title', started: false, asked: { pros: [], def: [] }, open: { pros: false, def: false }, verdict: null, hr: null, tab: 'doc' });
+  const fresh = () => ({ screen: 'title', caseId: CASE.id, started: false, asked: { pros: [], def: [] }, open: { pros: false, def: false }, verdict: null, hr: null, tab: 'doc' });
   let S = fresh();
   let typer = null;
   let pick = null;
+  let flashNext = false;
 
   const title = $('#title');
+  const lobby = $('#lobby');
   const dIntro = $('#dlg-intro');
   const dVerdict = $('#dlg-verdict');
   const dReset = $('#dlg-reset');
@@ -37,12 +50,14 @@
   const dName = $('#dlg-name');
   const dGuide = $('#dlg-guide');
   const dSet = $('#dlg-set');
+  const DIALOGS = [dIntro, dVerdict, dReset, dEnd, dName, dGuide, dSet];
   const show = d => { if (!d.open) d.showModal(); };
+  const closeAll = () => DIALOGS.forEach(d => { if (d.open) d.close(); });
 
   /* 모은 엔딩: 이 브라우저에만 남는 편의 기록 */
-  const KEY = 'ld-endings-' + CASE.id;
-  const seen = () => { try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-  const markSeen = id => { try { const a = seen(); if (!a.includes(id)) localStorage.setItem(KEY, JSON.stringify(a.concat(id))); } catch (e) { /* 저장할 수 없는 환경 */ } };
+  const seenKey = () => 'ld-endings-' + CASE.id;
+  const seen = () => { try { const a = JSON.parse(localStorage.getItem(seenKey()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const markSeen = id => { try { const a = seen(); if (!a.includes(id)) localStorage.setItem(seenKey(), JSON.stringify(a.concat(id))); } catch (e) { /* 저장할 수 없는 환경 */ } };
 
   /* 사건 기록의 {court} {unit} {rank} {name} 을 판사의 지금 자리와 이름으로 바꾼다 */
   function fill(str) {
@@ -100,14 +115,14 @@
 
   /* ---------- 양옆: 검사석과 변호인석 ---------- */
   function exHTML(side, id) {
-    const P = SIDE[side], q = P.questions.find(x => x.id === id);
+    const P = CASE[side], q = P.questions.find(x => x.id === id);
     return `<li class="ex"><p class="ex-q"><span class="who-l">재판장</span>${esc(q.q)}</p>` +
       `<p class="ex-a"><span class="who-l">${esc(P.title)} ${esc(P.name)}</span><span class="ex-t">${esc(q.a)}</span></p>` +
       `<p class="ex-ev">${q.ev.map(chip).join('')}</p></li>`;
   }
 
   function renderSide(side) {
-    const P = SIDE[side];
+    const P = CASE[side];
     $(`#${side}-name`).textContent = P.name;
     $(`#${side}-gist`).innerHTML =
       `<p class="claim">${esc(P.claim)}</p><ul>${P.points.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` +
@@ -117,7 +132,7 @@
   }
 
   function renderQs(side) {
-    const P = SIDE[side], asked = S.asked[side], left = MAX_Q - asked.length;
+    const P = CASE[side], asked = S.asked[side], left = MAX_Q - asked.length;
     const closed = left <= 0 || !!S.verdict;
     $(`#${side}-left`).textContent = S.verdict ? '심리 종결' : left > 0 ? `남은 질문 ${left}회` : '질문 기회를 다 썼습니다';
     const pip = $(`#pip-${side}`);
@@ -150,7 +165,7 @@
       t.textContent = full;
       evs.hidden = false;
       li.classList.remove('typing');
-      $('#sr').textContent = `${SIDE[side].title}: ${full}`;
+      $('#sr').textContent = `${CASE[side].title}: ${full}`;
       renderQs('pros');
       renderQs('def');
       li.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
@@ -224,7 +239,7 @@
     $('#v-next').disabled = !pick;
     if (s === 'confirm') {
       const i = CASE.verdicts.findIndex(v => v.id === pick);
-      $('#v-confirm-t').textContent = `이 주문으로 선고합니다: ${NUM[i]} ${CASE.verdicts[i].label}. 선고한 판결은 되돌릴 수 없고, 결과는 인사와 봉급에 반영됩니다.`;
+      $('#v-confirm-t').textContent = `이 주문으로 선고합니다: ${NUM[i]} ${CASE.verdicts[i].label}. 선고한 판결은 되돌릴 수 없고, 결과는 재산과 명성, 인사에 반영됩니다.`;
       $('#v-go').focus();
     }
   }
@@ -233,7 +248,8 @@
     if (!pick) return;
     const v = CASE.verdicts.find(x => x.id === pick);
     S.verdict = pick;
-    S.hr = CAREER.apply(v.ending);
+    S.hr = CAREER.apply(CASE.id, v.ending);
+    flashNext = true;
     dVerdict.close();
     updateFinal();
     renderQs('pros');
@@ -257,7 +273,7 @@
   function reviewQs() {
     let key = 0, trap = 0, totalKey = 0;
     const block = side => {
-      const P = SIDE[side];
+      const P = CASE[side];
       return `<div class="rq"><h4>${esc(P.title)}에게 한 질문</h4><ul>${P.questions.map(q => {
         const did = S.asked[side].includes(q.id);
         if (q.kind === 'key') totalKey++;
@@ -274,47 +290,98 @@
     return `<p class="rq-sum">핵심 단서 ${totalKey}개 가운데 ${key}개를 들었고, ${tail}</p>` + html;
   }
 
+  /* 지금 자리에서 한 단계 올라갈 곳(재판부, 없으면 위 법원) */
+  function upName() {
+    const p = CAREER.post();
+    if (p.div > 1) return CAREER.post(p.courtId, p.div - 1).unit;
+    const n = CAREER.nextCourt();
+    return n ? n.name : '';
+  }
+
+  /* 지금 재판부의 진행을 한 문장으로 */
+  function progressLine() {
+    const pr = CAREER.progress(), up = upName();
+    let s = `${pr.post.short} 재판 ${pr.done}/${pr.total} 완료.`;
+    if (pr.complete) s += up ? ` 재판을 하나 더 끝내면 ${ro(up)} 올라갑니다.` : '';
+    else if (pr.next && pr.next.case) s += ` 다음 재판: ${pr.next.case.title}.`;
+    else if (pr.next) s += ' 다음 재판은 준비 중입니다.';
+    return s;
+  }
+
   /* 인사 발령 카드 */
+  const SEAL_MOVE = { promote: '승진', transfer: '발령', demote: '강등' };
+  const SEAL_END = { e1: '표창', e2: '유임', e3: '감봉', e4: '탄핵' };
+  function hrNote(h) {
+    const f = h.from, t = h.to;
+    if (h.move === 'promote') return `${f.unit}의 재판을 모두 끝내고 ${ro(t.unit)} 승진했습니다. 로비에서 ${t.short} 시절의 재판이 열렸습니다.`;
+    if (h.move === 'transfer') return `${f.unit}의 재판을 모두 끝내고 ${ro(t.court)} 발령되었습니다. 그곳의 ${t.unit}에서 다시 시작합니다.`;
+    if (h.move === 'demote') {
+      const pr = CAREER.progress();
+      return `탄핵으로 ${f.unit}에서 ${ro(t.unit)} 내려갔습니다. ` + (pr.complete ? `이곳에서 재판을 하나 더 끝내면 다시 ${ro(f.unit)} 올라갑니다.` : '이곳의 남은 재판을 끝내면 다시 올라갑니다.');
+    }
+    if (h.note === 'floor') return `탄핵을 받았지만 ${t.unit}보다 아래 재판부는 없어 자리를 지킵니다. ${CAREER.progress().complete ? '탄핵을 받은 판결로는 승진하지 않습니다. ' : ''}${progressLine()}`;
+    if (h.note === 'top') return '더 오를 자리가 없습니다. 지금 자리에서 재판을 이어 갑니다.';
+    if (!h.inNow) return `지난 재판을 다시 했습니다. 재판 순서는 그대로입니다. ${progressLine()}`;
+    return (h.replay ? '이미 끝낸 재판을 다시 했습니다. ' : '') + progressLine();
+  }
+
   function renderHR() {
     const h = S.hr, box = $('.hr');
     box.hidden = !h;
     if (!h) return;
-    const won = CAREER.won;
+    const won = CAREER.won, same = h.move === 'stay';
     const post = (label, p) => `<span>${esc(label)}</span><b>${esc(p.court)}</b>${esc(p.title)}`;
-    const notes = {
-      promote: `${ro(h.to.title)} 승진했습니다.`,
-      transfer: `${ro(h.to.court)} 영전했습니다. 그곳의 ${h.to.unit}에서 다시 올라갑니다.`,
-      stay: '지금 자리를 지킵니다.',
-      demote: `${ro(h.to.court)} 좌천되었습니다.`,
-      fired: '탄핵으로 파면되었습니다. 처음 자리에서 다시 시작합니다.'
-    };
     $('#hr-date').textContent = h.date;
-    $('#hr-seal').textContent = h.label;
-    $('#hr-from').innerHTML = post('이전 자리', h.from);
-    $('#hr-to').innerHTML = post(h.move === 'fired' ? '다시 시작' : '새 자리', h.to);
-    $('#hr-note').textContent = h.note || notes[h.move] || '';
+    $('#hr-seal').textContent = SEAL_MOVE[h.move] || SEAL_END[h.ending] || '';
+    $('.hr-card').classList.toggle('same', same);
+    $('#hr-from').innerHTML = post(same ? '지금 자리' : '이전 자리', h.from);
+    $('#hr-to').innerHTML = same ? '' : post('새 자리', h.to);
+    $('#hr-note').textContent = hrNote(h);
+    const fame = CAREER.fameLabel(h.fame), fame0 = h.fame0 ? CAREER.fameLabel(h.fame0) : '';
     const rows = [['이번 달 봉급', h.paid ? `+${won(h.paid)}` : '지급되지 않음', h.paid ? 'plus' : 'minus']];
+    if (h.bonus) rows.push([h.bonusLabel, `+${won(h.bonus)}`, 'plus']);
     if (h.cost) rows.push([h.costLabel, `−${won(h.cost)}`, 'minus']);
     rows.push(['재산', `${won(h.assets0)} → ${won(h.assets)}`, '']);
+    rows.push(['명성', fame0 && fame0 !== fame ? `${fame0} → ${fame}` : fame, 'f-' + (h.fame || 'none')]);
     rows.push(['앞으로 받을 봉급', `월 ${won(h.to.pay)}`, '']);
     $('#hr-money').innerHTML = rows.map(([k, v, c]) => `<div><dt>${esc(k)}</dt><dd${c ? ` class="${c}"` : ''}>${esc(v)}</dd></div>`).join('');
+  }
+
+  /* 퍼펙트 클리어: 특활비 입금, 동료들의 응원, 신문 사설, 시민단체 성명 */
+  function renderPraise(E) {
+    const box = $('#end-praise'), pr = E.praise, h = S.hr;
+    box.hidden = !pr;
+    if (!pr) return;
+    const dep = $('#praise-dep');
+    dep.hidden = !(h && h.bonus);
+    dep.innerHTML = h && h.bonus ? `<b>입금</b>${esc(h.bonusLabel)} ${esc(CAREER.won(h.bonus))}이 들어왔습니다.<span>잔액 ${esc(CAREER.won(h.assets))}</span>` : '';
+    $('#praise-msgs').innerHTML = (pr.colleagues || []).map(([who, text]) => `<li><b>${esc(who)}</b><p>${esc(text)}</p></li>`).join('');
+    const n = pr.news || {}, c = pr.civic || {};
+    $('#praise-news-k').textContent = n.outlet || '';
+    $('#praise-news-h').textContent = n.headline || '';
+    $('#praise-news-b').textContent = n.body || '';
+    $('#praise-civic-b').textContent = c.body || '';
+    $('#praise-civic-o').textContent = c.org || '';
+    $('.news', box).hidden = !n.headline;
+    $('.civic', box).hidden = !c.body;
   }
 
   function showEnding(first) {
     const v = CASE.verdicts.find(x => x.id === S.verdict);
     if (!v) return;
-    const E = CASE.endings[v.ending];
+    const E = CASE.endings[v.ending], R = CAREER.RULES[v.ending], ids = endingIds();
     if (first) markSeen(v.ending);
     const got = new Set(seen());
     got.add(v.ending);
 
     $('#end-seal').textContent = E.seal;
-    $('#end-k').textContent = `엔딩 ${ENDING_IDS.indexOf(v.ending) + 1}, ${E.grade}`;
+    $('#end-k').textContent = `엔딩 ${ids.indexOf(v.ending) + 1}, ${E.grade}${R ? ` · ${R.clear}` : ''}`;
     $('#end-h').textContent = E.title;
     $('#clip-d').textContent = CASE.clipDate;
     $('#clip-h').textContent = v.headline;
     $('#clip-s').textContent = v.sub;
     $('#end-story').innerHTML = E.story.map(p => `<p>${esc(p)}</p>`).join('');
+    renderPraise(E);
     renderHR();
     $('#end-order').innerHTML = `<p class="ord-l">${NUM[CASE.verdicts.indexOf(v)]} ${esc(v.label)}</p>` +
       `<ul class="ord">${v.lines.map(([w, x]) => `<li><span>${esc(w)}</span>${esc(x)}</li>`).join('')}</ul>`;
@@ -322,8 +389,8 @@
     $('#end-qs').innerHTML = reviewQs();
     $('#end-actual').innerHTML = CASE.actual.map(([t, x]) => `<li><time>${esc(t)}</time><p>${esc(x)}</p></li>`).join('');
     $('#end-think').innerHTML = CASE.think.map(x => `<li>${esc(x)}</li>`).join('');
-    $('#end-count').textContent = `${ENDING_IDS.filter(id => got.has(id)).length}/${ENDING_IDS.length}`;
-    $('#end-slots').innerHTML = ENDING_IDS.map((id, i) => got.has(id)
+    $('#end-count').textContent = `${ids.filter(id => got.has(id)).length}/${ids.length}`;
+    $('#end-slots').innerHTML = ids.map((id, i) => got.has(id)
       ? `<li class="got${id === v.ending ? ' now' : ''}"><b>${esc(CASE.endings[id].seal)}</b><span>엔딩 ${i + 1}</span></li>`
       : `<li><b>?</b><span>엔딩 ${i + 1}</span></li>`
     ).join('');
@@ -331,21 +398,25 @@
     dEnd.scrollTop = 0;
   }
 
-  /* ---------- 판사 정보: 명패, 봉급, 재산 ---------- */
+  /* ---------- 판사 정보: 명패, 봉급, 재산, 명성 ---------- */
   function renderProfile(flash) {
     const P = CAREER.profile(), p = CAREER.post();
     $('#t-post').textContent = p.title;
-    const nm = $('#t-name');
-    nm.textContent = P.name || '이름을 정해 주세요';
-    nm.classList.toggle('empty', !P.name);
+    $('#l-post').textContent = p.title;
+    [$('#t-name'), $('#l-name')].forEach(nm => {
+      nm.textContent = P.name || '이름을 정해 주세요';
+      nm.classList.toggle('empty', !P.name);
+    });
     $('#t-court').textContent = p.court;
+    $('#l-court').textContent = p.court;
+    $('#l-fame').className = 'fame f-' + (P.fame || 'none');
+    $('#l-fame-v').textContent = CAREER.fameLabel(P.fame);
     const pay = `월 ${CAREER.won(p.pay)}`, assets = CAREER.won(P.assets);
-    [['#t-pay', pay], ['#bar-pay', pay], ['#t-assets', assets], ['#bar-assets', assets]].forEach(([sel, txt]) => {
+    [['#t-pay', pay], ['#bar-pay', pay], ['#l-pay', pay], ['#t-assets', assets], ['#bar-assets', assets], ['#l-assets', assets]].forEach(([sel, txt]) => {
       const el = $(sel);
       if (flash && el.textContent !== txt) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }
       el.textContent = txt;
     });
-    $('#t-btn-start').textContent = S.started && !S.verdict ? '이어하기' : '게임시작';
   }
 
   function stampPlate() {
@@ -355,41 +426,136 @@
     pl.classList.add('stamped');
   }
 
-  /* ---------- 타이틀 화면 ---------- */
-  let leaveTimer = 0;
-  const setInert = on => ['.bar', '.tabs', '.court'].forEach(s => { $(s).inert = on; });
+  /* ---------- 로비: 형사3부·2부·1부 시절의 재판 ---------- */
+  const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></g></svg>';
+  const ERA_TAG = { now: '지금', past: '지난 시절', locked: '잠김' };
+
+  function slotHTML(b, s, fx) {
+    const no = `<span class="d-no" aria-hidden="true">${s.no}</span><span class="sr">제${s.no}재판: </span>`;
+    if (s.status === 'locked') {
+      return `<li class="d locked">${no}<span class="d-main"><b class="d-t">잠김</b>` +
+        `<span class="d-s">${b.state === 'now' ? '앞 재판을 끝내면 열립니다' : '승진하면 열립니다'}</span></span>${LOCK}</li>`;
+    }
+    const pop = fx && b.state === 'now' && s === b.slots.find(x => x.status === 'open' || x.status === 'soon') ? ' fresh' : '';
+    if (s.status === 'soon') {
+      return `<li class="d soon${pop}">${no}<span class="d-main"><b class="d-t">새 재판 준비 중</b><span class="d-s">추후 공개됩니다</span></span></li>`;
+    }
+    const c = s.case, live = S.caseId === c.id && S.started && !S.verdict;
+    const g = s.rec ? CAREER.RULES[s.rec.last] : null;
+    const st = live ? '<em class="st live">재판 중</em>' : g ? `<em class="st ${g.grade}">${esc(g.clear)}</em>` : '<em class="st new">새 사건</em>';
+    const go = live ? '이어서 하기' : s.rec ? '다시 재판' : '재판 시작';
+    return `<li class="d ${s.status}${live ? ' live' : ''}${pop}"><button type="button" class="d-btn" data-case="${esc(c.id)}">${no}` +
+      `<span class="d-main"><b class="d-t">${esc(c.title)}</b><span class="d-s">${esc(c.theme)}</span></span>` +
+      `<span class="d-side">${st}<span class="d-go">${go}</span></span></button></li>`;
+  }
+
+  function eraHTML(b, fx) {
+    const meta = b.state === 'locked'
+      ? `${LOCK}<span>${esc(ro(b.post.unit))} 승진하면 열립니다</span>`
+      : `<span>${esc(b.post.court)} ${esc(b.post.unit)}</span><span class="era-n">재판 ${b.done}/${b.slots.length}</span>`;
+    const moved = fx && fx.move !== 'stay' && b.state === 'now';
+    const slotFx = fx && fx.move === 'stay' && fx.inNow && !fx.replay;
+    return `<section class="era ${b.state}${moved ? ' fresh' : ''}" aria-labelledby="era-${b.div}">` +
+      `<h3 class="era-tab" id="era-${b.div}">${esc(b.post.short)} 시절<span class="era-tag">${ERA_TAG[b.state]}</span></h3>` +
+      `<div class="folder"><p class="era-meta">${meta}</p>` +
+      `<ol class="docket">${b.slots.map(s => slotHTML(b, s, slotFx)).join('')}</ol></div></section>`;
+  }
+
+  function renderLobby() {
+    const B = CAREER.board(), now = B.find(b => b.state === 'now'), nxt = CAREER.nextCourt(), up = upName();
+    $('#l-next').textContent = nxt ? `다음 발령지: ${nxt.name}` : '이미 가장 높은 법원에 있습니다.';
+    let msg = '';
+    if (now.complete && up) msg = `${now.post.short} 재판을 모두 끝냈습니다. 재판을 하나 더 끝내면 ${ro(up)} 올라갑니다.`;
+    else if (!now.slots.some(s => s.case)) msg = `${now.post.court} ${now.post.short}의 재판은 준비 중입니다.`;
+    $('#l-msg').textContent = msg;
+    const fx = flashNext && S.hr && !calm() ? S.hr : null;
+    flashNext = false;
+    $('#l-eras').innerHTML = B.map(b => eraHTML(b, fx)).join('');
+  }
+
+  /* ---------- 화면 전환: 타이틀, 로비, 법정 ---------- */
+  const fades = new WeakMap();
+  function reveal(el) { clearTimeout(fades.get(el)); el.classList.remove('leaving'); el.hidden = false; }
+  function fadeOut(el) {
+    clearTimeout(fades.get(el));
+    if (el.hidden) return;
+    if (calm() || (el === title && still())) { el.hidden = true; el.classList.remove('leaving'); return; }
+    el.classList.add('leaving');
+    fades.set(el, setTimeout(() => { el.hidden = true; el.classList.remove('leaving'); }, 380));
+  }
+
+  function setScreen(name) {
+    S.screen = name;
+    ['.bar', '.tabs', '.court'].forEach(s => { $(s).inert = name !== 'court'; });
+    lobby.inert = name !== 'lobby';
+    title.inert = name !== 'title';
+  }
 
   function showTitle(focus) {
-    clearTimeout(leaveTimer);
+    closeAll();
     if (typer) typer.done();
-    [dIntro, dVerdict, dReset, dEnd, dGuide, dSet].forEach(d => { if (d.open) d.close(); });
-    S.screen = 'title';
+    setScreen('title');
     renderProfile();
-    setInert(true);
-    title.classList.remove('leaving');
-    title.hidden = false;
+    reveal(title);
     title.scrollTop = 0;
     SOUND.mode('title');
     syncSound();
     if (focus) $('#t-btn-start').focus({ preventScroll: true });
   }
 
-  function hideTitle() {
-    S.screen = 'court';
-    setInert(false);
+  function showLobby() {
+    closeAll();
+    if (typer) typer.done();
+    const from = S.screen;
+    setScreen('lobby');
+    renderProfile();
+    renderLobby();
+    reveal(lobby);
+    if (from === 'title') fadeOut(title); else title.hidden = true;
+    lobby.scrollTop = 0;
     SOUND.mode('court');
-    clearTimeout(leaveTimer);
-    if (calm()) { title.hidden = true; return; }
-    title.classList.add('leaving');
-    leaveTimer = setTimeout(() => { title.hidden = true; title.classList.remove('leaving'); }, 380);
+    syncSound();
+    const first = $('.era.now .d.live .d-btn', lobby) || $('.era.now .d.open .d-btn', lobby) || $('.d-btn', lobby) || $('#l-home');
+    first.focus({ preventScroll: true });
+  }
+
+  function goCourt() {
+    closeAll();
+    setScreen('court');
+    title.hidden = true;
+    fadeOut(lobby);
+    SOUND.mode('court');
+    syncSound();
+  }
+
+  function renderCase() {
+    renderRecord();
+    renderSide('pros');
+    renderSide('def');
+    setTab(S.tab);
+    updateFinal();
+    ['#pane-pros', '#pane-doc', '#pane-def'].forEach(s => { $(s).scrollTop = 0; });
+  }
+
+  /* 로비에서 재판을 고른다: 진행 중인 재판이면 이어서, 아니면 처음부터 */
+  function openCase(id) {
+    const c = CASES.find(x => x.id === id);
+    if (!c) return;
+    const resume = S.caseId === id && S.started && !S.verdict;
+    if (!resume) {
+      if (typer) typer.done();
+      CASE = c;
+      S = Object.assign(fresh(), { screen: S.screen, caseId: id });
+      pick = null;
+      renderCase();
+    }
+    goCourt();
+    if (!S.started) showIntro();
   }
 
   function startGame() {
     if (!CAREER.profile().name) { openName(startGame); return; }
-    hideTitle();
-    if (S.verdict) { reset(); return; }
-    renderRecord();
-    if (!S.started) showIntro();
+    showLobby();
   }
 
   /* 이름설정: 처음에는 임명장, 그다음부터는 이름만 바꾼다 */
@@ -415,12 +581,14 @@
     if (P.name) inp.select();
   }
 
-  /* 게임설명: 판결과 인사, 재판부 승진과 봉급, 법원 서열 */
+  /* 게임설명: 판결 결과, 재판부 승진과 봉급, 법원 서열 */
   function openGuide() {
     const P = CAREER.profile(), here = CAREER.post(), won = CAREER.won;
-    $('#g-rules').innerHTML = CAREER.RULES.map(r =>
-      `<tr><td><b>${esc(r.result)}</b></td><td><span class="hr-l">${esc(r.hr)}</span><span class="hr-d">${esc(r.detail)}</span></td><td>${esc(r.money)}</td></tr>`
-    ).join('');
+    $('#g-rules').innerHTML = CAREER.ENDINGS.map(e => {
+      const d = CAREER.describe(e);
+      return `<tr><td><em class="st ${d.grade}">${esc(d.clear)}</em><span class="hr-d">${esc(d.result)}</span></td>` +
+        `<td>${esc(d.money)}</td><td>${esc(d.hr)}</td><td><b class="g-fame f-${CAREER.RULES[e].fame}">${esc(d.fame)}</b></td></tr>`;
+    }).join('');
     $('#g-div-court').textContent = `(${here.court})`;
     $('#g-divs').innerHTML = CAREER.DIVS.map((d, i) => {
       const p = CAREER.post(P.court, d), now = d === P.div;
@@ -435,7 +603,7 @@
     dGuide.scrollTop = 0;
   }
 
-  /* 설정: 음악 소리, 소리 켜기·끄기 */
+  /* 설정: 음악 소리, 소리 켜기·끄기, 인트로 애니메이션 */
   function syncSound() {
     const st = SOUND.settings(), locked = SOUND.locked();
     const vol = $('#set-vol');
@@ -444,17 +612,24 @@
     $('#set-vol-o').textContent = `${st.vol}%`;
     $('#set-on').setAttribute('aria-checked', String(st.on));
     $('#set-on-t').textContent = st.on ? '켜짐' : '꺼짐';
-    $('#btn-sound').setAttribute('aria-pressed', String(st.on));
-    $('#set-note').textContent = !SOUND.supported ? '이 브라우저에서는 소리를 낼 수 없습니다.'
-      : st.on && locked ? '브라우저는 화면을 한 번 누르기 전까지 소리를 막습니다. 아무 곳이나 누르면 음악이 시작됩니다.' : '';
+    $$('.snd').forEach(b => b.setAttribute('aria-pressed', String(st.on)));
+    $('#set-anim').setAttribute('aria-checked', String(anim.intro));
+    $('#set-anim-t').textContent = anim.intro ? '켜짐' : '꺼짐';
+    const notes = [];
+    if (!SOUND.supported) notes.push('이 브라우저에서는 소리를 낼 수 없습니다.');
+    else if (st.on && locked) notes.push('브라우저는 화면을 한 번 누르기 전까지 소리를 막습니다. 아무 곳이나 누르면 음악이 시작됩니다.');
+    if (anim.intro && calm()) notes.push('기기에서 ‘동작 줄이기’가 켜져 있어 애니메이션은 나오지 않습니다.');
+    $('#set-note').textContent = notes.join(' ');
     $('#t-music').hidden = !(SOUND.supported && st.on && locked);
   }
+  const openSettings = () => { syncSound(); show(dSet); };
+  const toggleSound = () => { SOUND.setOn(!SOUND.settings().on); syncSound(); };
 
   /* 타이틀의 글자들이 음악의 심장 박동에 맞춰 조금 흔들린다. 음악이 없으면 3.3초마다 혼자 흔들린다.
      버튼은 흔들지 않는다. CSS 등장 애니메이션과 겹치지 않도록 translate 속성만 움직인다. */
   let musicBeats = false;
   function thumpTitle(strong) {
-    if (S.screen !== 'title' || title.hidden || calm() || document.hidden) return;
+    if (S.screen !== 'title' || title.hidden || still() || document.hidden) return;
     const a = strong ? 2.6 : 1.6, opt = { duration: strong ? 640 : 480, easing: 'ease-out' };
     const frames = { translate: [`${a}px ${-a * 0.6}px`, `${-a}px ${a * 0.6}px`, `${a * 0.45}px 0px`, `${-a * 0.2}px 0px`, '0px 0px'] };
     try {
@@ -483,30 +658,27 @@
     show(dIntro);
   }
 
+  /* 같은 사건을 처음부터 다시 한다 */
   function reset() {
     if (typer) typer.done();
     [dVerdict, dReset, dEnd].forEach(d => { if (d.open) d.close(); });
-    S = Object.assign(fresh(), { screen: 'court' });
+    S = Object.assign(fresh(), { screen: 'court', caseId: CASE.id });
     pick = null;
-    renderRecord();
-    renderSide('pros');
-    renderSide('def');
-    setTab('doc');
-    updateFinal();
+    renderCase();
     renderProfile();
-    ['#pane-pros', '#pane-doc', '#pane-def'].forEach(s => { $(s).scrollTop = 0; });
     SOUND.mode('court');
     showIntro();
   }
 
   function start(data) {
     const d = data && typeof data === 'object' ? data : {};
+    CASE = CASES.find(c => c.id === d.caseId) || CASES[0];
     const keep = side => {
       const list = d.asked && Array.isArray(d.asked[side]) ? d.asked[side] : [];
-      return list.filter((id, i) => list.indexOf(id) === i && SIDE[side].questions.some(q => q.id === id)).slice(0, MAX_Q);
+      return list.filter((id, i) => list.indexOf(id) === i && CASE[side].questions.some(q => q.id === id)).slice(0, MAX_Q);
     };
     S = Object.assign(fresh(), {
-      screen: d.screen === 'court' ? 'court' : 'title',
+      screen: ['title', 'lobby', 'court'].includes(d.screen) ? d.screen : 'title',
       started: !!d.started,
       asked: { pros: keep('pros'), def: keep('def') },
       open: { pros: !!(d.open && d.open.pros), def: !!(d.open && d.open.def) },
@@ -514,21 +686,21 @@
       tab: ['pros', 'doc', 'def'].includes(d.tab) ? d.tab : 'doc'
     });
     S.hr = S.verdict && d.hr && typeof d.hr === 'object' && d.hr.from && d.hr.to ? d.hr : null;
-    renderRecord();
-    renderSide('pros');
-    renderSide('def');
-    setTab(S.tab);
-    updateFinal();
+    renderCase();
     renderProfile();
     syncSound();
     if (S.screen === 'title') {
       showTitle(false);
       if (!CAREER.profile().name) {
-        setTimeout(() => { if (S.screen === 'title' && !$('dialog[open]')) openName(); }, calm() ? 0 : 1100);
+        setTimeout(() => { if (S.screen === 'title' && !$('dialog[open]')) openName(); }, still() ? 0 : 1100);
       }
+    } else if (S.screen === 'lobby') {
+      title.hidden = true;
+      showLobby();
     } else {
       title.hidden = true;
-      setInert(false);
+      lobby.hidden = true;
+      setScreen('court');
       SOUND.mode('court');
       if (!S.started) showIntro();
     }
@@ -536,8 +708,9 @@
 
   /* ---------- 이벤트 ---------- */
   document.addEventListener('click', e => {
-    const el = e.target.closest('[data-ev], [data-q], [data-go], .tabs [data-tab], .ask-toggle, .ex.typing');
+    const el = e.target.closest('[data-case], [data-ev], [data-q], [data-go], .tabs [data-tab], .ask-toggle, .ex.typing');
     if (!el) return;
+    if (el.dataset.case) { openCase(el.dataset.case); return; }
     if (el.matches('.ex.typing')) { if (typer) typer.done(); return; }
     if (el.dataset.ev) { focusEv(Number(el.dataset.ev)); return; }
     if (el.matches('.ask-toggle')) { toggle(el.dataset.side); return; }
@@ -549,10 +722,10 @@
   $('#btn-final').addEventListener('click', openVerdict);
   $('#btn-help').addEventListener('click', showIntro);
   $('#btn-reset').addEventListener('click', () => show(dReset));
-  $('#btn-title').addEventListener('click', () => showTitle(true));
-  $('#btn-sound').addEventListener('click', () => { SOUND.setOn(!SOUND.settings().on); syncSound(); });
+  $('#btn-lobby').addEventListener('click', showLobby);
+  $$('.snd').forEach(b => b.addEventListener('click', toggleSound));
   $('#reset-go').addEventListener('click', reset);
-  dIntro.addEventListener('close', () => { S.started = true; renderProfile(); });
+  dIntro.addEventListener('close', () => { S.started = true; });
 
   $('#v-list').addEventListener('change', e => {
     if (!e.target.matches('input[name=verdict]')) return;
@@ -564,16 +737,26 @@
   $('#v-back').addEventListener('click', () => stage('choose'));
   $('#v-go').addEventListener('click', pronounce);
   $('#end-close').addEventListener('click', () => dEnd.close());
-  $('#end-title').addEventListener('click', () => showTitle(true));
+  $('#end-lobby').addEventListener('click', showLobby);
   $('#end-again').addEventListener('click', reset);
   dEnd.addEventListener('close', () => { if (S.screen === 'court') SOUND.mode('court'); });
 
   $('#t-btn-start').addEventListener('click', startGame);
   $('#t-btn-name').addEventListener('click', () => openName());
   $('#t-btn-guide').addEventListener('click', openGuide);
-  $('#t-btn-set').addEventListener('click', () => { syncSound(); show(dSet); });
+  $('#t-btn-set').addEventListener('click', openSettings);
   $('#t-music').addEventListener('click', () => { SOUND.unlock(); syncSound(); });
   $('#guide-close').addEventListener('click', () => dGuide.close());
+
+  $('#l-home').addEventListener('click', () => showTitle(true));
+  $('#l-guide').addEventListener('click', openGuide);
+  $('#l-set').addEventListener('click', openSettings);
+  $('#l-tab-crim').addEventListener('click', () => { $('#l-eras').scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); });
+  $('#l-tab-civil').addEventListener('click', () => {
+    const m = '민사재판은 추후 공개됩니다.';
+    $('#l-msg').textContent = m;
+    $('#sr').textContent = m;
+  });
 
   $('#name-form').addEventListener('submit', e => {
     e.preventDefault();
@@ -597,7 +780,8 @@
   dName.addEventListener('close', () => { afterName = null; });
 
   $('#set-vol').addEventListener('input', e => { SOUND.setVol(e.target.value); $('#set-vol-o').textContent = `${SOUND.settings().vol}%`; });
-  $('#set-on').addEventListener('click', () => { SOUND.setOn(!SOUND.settings().on); syncSound(); });
+  $('#set-on').addEventListener('click', toggleSound);
+  $('#set-anim').addEventListener('click', () => { setIntroAnim(!anim.intro); syncSound(); });
 
   /* 새 버전이 올라와도 진행 상황을 이어 가도록 상태를 넘긴다 */
   const hot = window.claude && window.claude.hot;

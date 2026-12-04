@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<script>try{if((JSON.parse(localStorage.getItem('ld-anim'))||{}).intro===false)document.documentElement.classList.add('no-intro')}catch(e){}</script>
 </head>
 <body data-tab="doc">
 
@@ -75,11 +76,67 @@
   </div>
 </section>
 
+<section class="lobby" id="lobby" aria-labelledby="l-h" hidden>
+  <header class="l-top">
+    <button type="button" class="home" id="l-home" title="타이틀 화면으로">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 11.5 12 5l8 6.5M6.5 9.8V19h11V9.8"/></svg>
+      <b>Legal Document</b><span class="sr"> 타이틀 화면으로</span>
+    </button>
+    <div class="l-tools">
+      <button type="button" class="ghost tool" id="l-guide" title="게임설명">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/></g><circle cx="12" cy="17.2" r="1.2" fill="currentColor"/></svg>
+        <span class="tl">게임설명</span>
+      </button>
+      <button type="button" class="ghost tool" id="l-set" title="설정">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.3 2h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.8c.1.6.1 1.3 0 1.9l2 1.8-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.8a6 6 0 0 1 0-1.9l-2-1.8 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" transform="translate(0 1)"/></svg>
+        <span class="tl">설정</span>
+      </button>
+      <button type="button" class="ghost tool snd" id="l-sound" aria-pressed="true" title="소리 켜기·끄기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><g class="snd-on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.5 7.5 0 0 1 0 10.4"/></g><g class="snd-off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15.5 9.5 5 5m0-5-5 5"/></g></svg>
+        <span class="tl">소리</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="l-grid">
+    <h2 class="sr" id="l-h">로비: 재판 고르기</h2>
+    <div class="l-note">
+      <p class="l-rule">형사 1부를 끝내면 상위 법원으로 발령됩니다.</p>
+      <p class="l-next" id="l-next"></p>
+    </div>
+
+    <section class="l-id" aria-label="내 판사 정보">
+      <div class="l-plate">
+        <p class="l-post" id="l-post">형사재판3부 부장판사</p>
+        <p class="l-name" id="l-name">이름 없음</p>
+        <p class="l-court" id="l-court">서울북부지방법원</p>
+      </div>
+      <div class="fame f-none" id="l-fame">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><circle cx="16" cy="10" r="4.6"/><path d="M7.6 27c0-5.2 3.7-9 8.4-9s8.4 3.8 8.4 9z"/><g opacity=".55"><circle cx="6.6" cy="13.4" r="3.3"/><path d="M1 27c0-4.2 2.5-7 5.6-7 1.3 0 2.4.4 3.3 1-1.8 1.7-2.9 3.7-3 6z"/><circle cx="25.4" cy="13.4" r="3.3"/><path d="M31 27c0-4.2-2.5-7-5.6-7-1.3 0-2.4.4-3.3 1 1.8 1.7 2.9 3.7 3 6z"/></g></g></svg>
+        <p class="fame-k">명성 <span>가장 최근 판결에 대한 국민의 평가</span></p>
+        <p class="fame-v" id="l-fame-v">아직 알려지지 않음</p>
+      </div>
+      <dl class="hud" aria-label="봉급과 재산">
+        <div class="hud-i"><dt><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="1.9" fill="currentColor"/></svg>봉급</dt><dd id="l-pay">월 840만원</dd></div>
+        <div class="hud-i"><dt><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><ellipse cx="8" cy="4.5" rx="5" ry="2"/><path d="M3 4.5v3.5c0 1.1 2.2 2 5 2s5-.9 5-2V4.5M3 8v3.5c0 1.1 2.2 2 5 2s5-.9 5-2V8"/></g></svg>재산</dt><dd id="l-assets">1억원</dd></div>
+      </dl>
+    </section>
+
+    <nav class="l-tabs" aria-label="재판 종류">
+      <button type="button" class="l-tab" id="l-tab-crim" aria-current="true">형사재판</button>
+      <button type="button" class="l-tab" id="l-tab-civil" aria-disabled="true">민사재판 <small>(추후 공개)</small></button>
+    </nav>
+    <p class="l-msg" id="l-msg"></p>
+
+    <div class="eras" id="l-eras"></div>
+  </div>
+</section>
+
 <header class="bar">
   <div class="brand">
-    <button type="button" class="home" id="btn-title" title="타이틀 화면으로">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 11.5 12 5l8 6.5M6.5 9.8V19h11V9.8"/></svg>
-      <b>Legal Document</b><span class="sr">타이틀 화면으로</span>
+    <button type="button" class="home back" id="btn-lobby" title="로비로" aria-label="로비로 돌아가기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      <b>로비</b>
     </button>
     <span id="bar-case">제1화 보라매병원 사건</span>
   </div>
@@ -96,7 +153,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4.5H9"/></g></svg>
       <span class="tl">처음부터</span>
     </button>
-    <button type="button" class="ghost tool" id="btn-sound" aria-pressed="true" title="소리 켜기·끄기">
+    <button type="button" class="ghost tool snd" id="btn-sound" aria-pressed="true" title="소리 켜기·끄기">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h3.5L12 5v14l-4.5-4H4z"/><g class="snd-on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.5 7.5 0 0 1 0 10.4"/></g><g class="snd-off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15.5 9.5 5 5m0-5-5 5"/></g></svg>
       <span class="tl">소리</span>
     </button>
@@ -230,7 +287,7 @@
     <ol class="rules">
       <li>가운데 공판기록에서 사건의 개요, 당사자 관계, 증거의 여부와 상태(최상·상·하)를 확인하세요.</li>
       <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 그중 하나는 판단을 흐리는 질문입니다.</li>
-      <li>준비가 되면 오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고하세요. 판결은 당신의 인사와 봉급에 반영됩니다.</li>
+      <li>준비가 되면 오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고하세요. 판결 결과는 재산과 명성, 인사에 반영되고, 재판을 끝내면 로비에서 다음 재판이 열립니다.</li>
     </ol>
     <p class="dlg-note" id="intro-note"></p>
     <div class="dlg-foot"><button class="primary" id="intro-go" value="go">개정합니다</button></div>
@@ -258,7 +315,7 @@
 <dialog id="dlg-reset" aria-labelledby="reset-h">
   <form method="dialog" class="dlg">
     <h2 id="reset-h">처음부터 다시 할까요?</h2>
-    <p class="sub">지금까지 한 질문과 선고가 모두 지워집니다. 모은 엔딩은 남습니다.</p>
+    <p class="sub">지금까지 한 질문이 지워지고 이 재판을 처음부터 다시 합니다. 이미 선고한 판결의 결과(재산·명성·인사)와 모은 엔딩은 그대로 남습니다.</p>
     <div class="dlg-foot">
       <button class="plain" value="cancel">취소</button>
       <button type="button" class="primary" id="reset-go">다시 시작</button>
@@ -304,6 +361,26 @@
         <p class="clip-s" id="clip-s"></p>
       </figure>
       <div class="story" id="end-story"></div>
+      <section class="praise" id="end-praise" aria-labelledby="praise-h" hidden>
+        <h3 id="praise-h">판결 이후</h3>
+        <p class="deposit" id="praise-dep"></p>
+        <div class="praise-grid">
+          <div class="msgs">
+            <h4>동료들의 응원</h4>
+            <ul id="praise-msgs"></ul>
+          </div>
+          <article class="news" aria-labelledby="praise-news-h">
+            <p class="news-k" id="praise-news-k"></p>
+            <h4 id="praise-news-h"></h4>
+            <p id="praise-news-b"></p>
+          </article>
+          <figure class="civic">
+            <h4>시민단체 성명</h4>
+            <blockquote id="praise-civic-b"></blockquote>
+            <figcaption id="praise-civic-o"></figcaption>
+          </figure>
+        </div>
+      </section>
       <section class="hr" aria-labelledby="hr-h">
         <h3 id="hr-h">인사 발령 <span id="hr-date"></span></h3>
         <div class="hr-card">
@@ -341,8 +418,8 @@
     </div>
     <footer class="end-foot">
       <button type="button" class="plain" id="end-close">기록 다시 보기</button>
-      <button type="button" class="plain" id="end-title">타이틀로</button>
-      <button type="button" class="primary" id="end-again">다시 재판하기</button>
+      <button type="button" class="plain" id="end-again">다시 재판하기</button>
+      <button type="button" class="primary" id="end-lobby">로비로</button>
     </footer>
   </div>
 </dialog>
@@ -373,7 +450,7 @@
 <dialog id="dlg-guide" class="guide" aria-labelledby="guide-h">
   <div class="dlg">
     <h2 id="guide-h">게임설명</h2>
-    <p class="sub">판사가 되어 사건 기록을 읽고, 질문하고, 판결을 선고하세요. 판결이 쌓이면 자리와 봉급이 바뀝니다.</p>
+    <p class="sub">판사가 되어 사건 기록을 읽고, 질문하고, 판결을 선고하세요. 재판을 끝낼수록 자리가 오르고, 판결 결과에 따라 재산과 명성이 달라집니다.</p>
 
     <section aria-labelledby="g-play-h">
       <h3 id="g-play-h">재판 진행</h3>
@@ -384,17 +461,28 @@
       </ol>
     </section>
 
+    <section aria-labelledby="g-lobby-h">
+      <h3 id="g-lobby-h">로비와 승진</h3>
+      <ol class="rules">
+        <li>게임시작을 누르면 로비가 열립니다. ‘형사재판’에는 형사3부 시절, 2부 시절, 1부 시절이 있고, 재판부마다 재판이 3개씩 있습니다.</li>
+        <li>앞 재판을 끝내야 다음 재판이 열립니다. 판결 결과와 상관없이 선고하면 끝낸 것으로 칩니다.</li>
+        <li>지금 재판부의 재판 3개를 모두 끝내면 <b>형사3부 → 2부 → 1부</b> 순으로 승진합니다. 형사1부를 끝내면 한 단계 위 법원의 형사3부로 발령됩니다.</li>
+        <li>끝낸 재판은 다시 할 수 있고, 다시 해도 봉급과 판결 결과가 똑같이 반영됩니다. 민사재판은 추후 공개됩니다.</li>
+      </ol>
+    </section>
+
     <section aria-labelledby="g-hr-h">
-      <h3 id="g-hr-h">판결과 인사</h3>
+      <h3 id="g-hr-h">판결 결과</h3>
       <div class="tbl"><table class="gt gt-rules">
-        <thead><tr><th scope="col">판결 결과</th><th scope="col">인사</th><th scope="col">봉급·재산</th></tr></thead>
+        <thead><tr><th scope="col">결과</th><th scope="col">봉급·재산</th><th scope="col">인사</th><th scope="col">명성</th></tr></thead>
         <tbody id="g-rules"></tbody>
       </table></div>
+      <p class="g-lead g-after">명성은 가장 최근 판결로 정해지고 로비의 판사 정보에 나옵니다. 탄핵으로 내려간 재판부는 이미 끝낸 곳이라, 그곳에서 재판을 하나 더 끝내면 다시 올라갑니다. 탄핵을 받은 판결로는 승진하지 않습니다.</p>
     </section>
 
     <section aria-labelledby="g-div-h">
       <h3 id="g-div-h">재판부 승진과 봉급</h3>
-      <p class="g-lead">형사재판3부에서 시작해 <b>3부 → 2부 → 1부</b> 순으로 승진합니다. 1부가 가장 높은 자리입니다. 1부에서 다시 훌륭한 판결을 내리면 한 단계 위 법원의 3부로 영전합니다.</p>
+      <p class="g-lead">형사재판3부에서 시작해 <b>3부 → 2부 → 1부</b> 순으로 승진합니다. 1부가 가장 높은 자리입니다.</p>
       <div class="tbl"><table class="gt">
         <thead><tr><th scope="col">서열</th><th scope="col">재판부</th><th scope="col">월 봉급 <small id="g-div-court"></small></th></tr></thead>
         <tbody id="g-divs"></tbody>
@@ -403,7 +491,7 @@
 
     <section aria-labelledby="g-court-h">
       <h3 id="g-court-h">법원 서열</h3>
-      <p class="g-lead">위로 갈수록 높은 법원입니다. 법원이 높을수록 봉급도 많습니다.</p>
+      <p class="g-lead">위로 갈수록 높은 법원입니다. 법원이 높을수록 봉급도 많습니다. 형사1부를 끝내면 바로 위 법원으로 발령됩니다.</p>
       <div class="tbl"><table class="gt">
         <thead><tr><th scope="col">서열</th><th scope="col">법원</th><th scope="col">월 봉급 (3부~1부)</th></tr></thead>
         <tbody id="g-courts"></tbody>
@@ -427,6 +515,11 @@
       <span id="set-on-l">소리</span>
       <button type="button" class="switch" id="set-on" role="switch" aria-checked="true" aria-labelledby="set-on-l"><span class="knob" aria-hidden="true"></span><span class="sw-t" id="set-on-t">켜짐</span></button>
     </div>
+    <div class="set-row">
+      <span id="set-anim-l">인트로 애니메이션</span>
+      <button type="button" class="switch" id="set-anim" role="switch" aria-checked="true" aria-labelledby="set-anim-l" aria-describedby="set-anim-d"><span class="knob" aria-hidden="true"></span><span class="sw-t" id="set-anim-t">켜짐</span></button>
+    </div>
+    <p class="set-help" id="set-anim-d">타이틀 화면의 흔들림, 조명과 저울의 움직임, 등장 효과를 켜고 끕니다.</p>
     <p class="set-note" id="set-note"></p>
     <div class="dlg-foot"><button class="primary" value="close">닫기</button></div>
   </form>
