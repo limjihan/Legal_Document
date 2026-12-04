@@ -1,16 +1,22 @@
 /*
  * Legal Document: 판사가 되어 재판을 이끄는 텍스트 게임
  * 사건 데이터는 js/cases/*.js 가 window.LD_CASES 에 넣는다.
+ * 판사의 이름·자리·봉급·재산은 js/career.js, 음악과 효과음은 js/sound.js 가 맡는다.
  * 주소 끝에 #사건id(예: #boramae)를 붙이면 그 사건을, 없으면 첫 번째 사건을 연다.
  */
 {
   const CASES = window.LD_CASES || [];
   const CASE = CASES.find(c => '#' + c.id === location.hash) || CASES[0];
+  const CAREER = window.LD_CAREER;
+  const SOUND = window.LD_SOUND;
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* 받침에 따라 ‘로/으로’를 붙인다 */
+  const ro = w => { const c = w.charCodeAt(w.length - 1) - 0xac00, j = c >= 0 && c < 11172 ? c % 28 : 0; return w + (j === 0 || j === 8 ? '로' : '으로'); };
+  const todayKo = () => { const d = new Date(); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; };
 
   const MAX_Q = 2;
   const NUM = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
@@ -18,21 +24,31 @@
   const SIDE = { pros: CASE.pros, def: CASE.def };
   const ENDING_IDS = Object.keys(CASE.endings);
 
-  const fresh = () => ({ started: false, asked: { pros: [], def: [] }, open: { pros: false, def: false }, verdict: null, tab: 'doc' });
+  const fresh = () => ({ screen: 'title', started: false, asked: { pros: [], def: [] }, open: { pros: false, def: false }, verdict: null, hr: null, tab: 'doc' });
   let S = fresh();
   let typer = null;
   let pick = null;
 
+  const title = $('#title');
   const dIntro = $('#dlg-intro');
   const dVerdict = $('#dlg-verdict');
   const dReset = $('#dlg-reset');
   const dEnd = $('#dlg-ending');
+  const dName = $('#dlg-name');
+  const dGuide = $('#dlg-guide');
+  const dSet = $('#dlg-set');
   const show = d => { if (!d.open) d.showModal(); };
 
   /* 모은 엔딩: 이 브라우저에만 남는 편의 기록 */
   const KEY = 'ld-endings-' + CASE.id;
   const seen = () => { try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const markSeen = id => { try { const a = seen(); if (!a.includes(id)) localStorage.setItem(KEY, JSON.stringify(a.concat(id))); } catch (e) { /* 저장할 수 없는 환경 */ } };
+
+  /* 사건 기록의 {court} {unit} {rank} {name} 을 판사의 지금 자리와 이름으로 바꾼다 */
+  function fill(str) {
+    const p = CAREER.post(), v = { court: p.court, unit: p.unit, rank: p.rank, title: p.title, name: CAREER.profile().name || '이름 없는 판사' };
+    return String(str).replace(/\{(court|unit|rank|title|name)\}/g, (_, k) => v[k]);
+  }
 
   const evi = n => CASE.evidence.find(e => e.no === n);
   const badge = e => e.exists ? `<b class="grade ${GRADE[e.grade]}">${esc(e.grade)}</b>` : '<b class="grade g-none">없음</b>';
@@ -41,9 +57,9 @@
   /* ---------- 가운데: 공판기록 ---------- */
   function renderRecord() {
     const R = CASE.record, P = CASE.people;
-    $('#doc-court').textContent = R.court;
+    $('#doc-court').textContent = fill(R.court);
     $('#doc-case').innerHTML = `<b>${esc(CASE.title)}</b><span>${esc(CASE.theme)}</span>`;
-    $('#doc-cover').innerHTML = R.cover.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
+    $('#doc-cover').innerHTML = R.cover.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(fill(v))}</td></tr>`).join('');
     $('#doc-summary').textContent = R.summary;
     $('#doc-timeline').innerHTML = R.timeline.map(([t, x]) => `<li><time>${esc(t)}</time><p>${esc(x)}</p></li>`).join('');
 
@@ -79,6 +95,7 @@
     $('#intro-sub').textContent = CASE.theme;
     $('#intro-lead').textContent = CASE.intro;
     $('#intro-note').textContent = R.note;
+    $('#intro-role').textContent = CAREER.profile().name ? fill('{name} {rank}님, 당신이 이 사건의 재판장입니다.') : '당신은 이 사건의 재판장입니다.';
   }
 
   /* ---------- 양옆: 검사석과 변호인석 ---------- */
@@ -207,28 +224,33 @@
     $('#v-next').disabled = !pick;
     if (s === 'confirm') {
       const i = CASE.verdicts.findIndex(v => v.id === pick);
-      $('#v-confirm-t').textContent = `이 주문으로 선고합니다: ${NUM[i]} ${CASE.verdicts[i].label}. 선고한 판결은 되돌릴 수 없습니다.`;
+      $('#v-confirm-t').textContent = `이 주문으로 선고합니다: ${NUM[i]} ${CASE.verdicts[i].label}. 선고한 판결은 되돌릴 수 없고, 결과는 인사와 봉급에 반영됩니다.`;
       $('#v-go').focus();
     }
   }
 
   function pronounce() {
     if (!pick) return;
+    const v = CASE.verdicts.find(x => x.id === pick);
     S.verdict = pick;
+    S.hr = CAREER.apply(v.ending);
     dVerdict.close();
     updateFinal();
     renderQs('pros');
     renderQs('def');
-    strike(() => showEnding(true));
+    renderProfile(true);
+    SOUND.mode('none');
+    strike(() => { SOUND.sting(v.ending, calm() ? 0.5 : 0.15); showEnding(true); });
   }
 
   function strike(next) {
-    if (calm()) { next(); return; }
+    if (calm()) { SOUND.gavel([0]); next(); return; }
     const g = $('#gavel');
     g.hidden = false;
     g.classList.remove('go');
     void g.offsetWidth;
     g.classList.add('go');
+    SOUND.gavel([0.37, 0.97, 1.57]);
     setTimeout(() => { g.hidden = true; g.classList.remove('go'); next(); }, 2000);
   }
 
@@ -252,6 +274,32 @@
     return `<p class="rq-sum">핵심 단서 ${totalKey}개 가운데 ${key}개를 들었고, ${tail}</p>` + html;
   }
 
+  /* 인사 발령 카드 */
+  function renderHR() {
+    const h = S.hr, box = $('.hr');
+    box.hidden = !h;
+    if (!h) return;
+    const won = CAREER.won;
+    const post = (label, p) => `<span>${esc(label)}</span><b>${esc(p.court)}</b>${esc(p.title)}`;
+    const notes = {
+      promote: `${ro(h.to.title)} 승진했습니다.`,
+      transfer: `${ro(h.to.court)} 영전했습니다. 그곳의 ${h.to.unit}에서 다시 올라갑니다.`,
+      stay: '지금 자리를 지킵니다.',
+      demote: `${ro(h.to.court)} 좌천되었습니다.`,
+      fired: '탄핵으로 파면되었습니다. 처음 자리에서 다시 시작합니다.'
+    };
+    $('#hr-date').textContent = h.date;
+    $('#hr-seal').textContent = h.label;
+    $('#hr-from').innerHTML = post('이전 자리', h.from);
+    $('#hr-to').innerHTML = post(h.move === 'fired' ? '다시 시작' : '새 자리', h.to);
+    $('#hr-note').textContent = h.note || notes[h.move] || '';
+    const rows = [['이번 달 봉급', h.paid ? `+${won(h.paid)}` : '지급되지 않음', h.paid ? 'plus' : 'minus']];
+    if (h.cost) rows.push([h.costLabel, `−${won(h.cost)}`, 'minus']);
+    rows.push(['재산', `${won(h.assets0)} → ${won(h.assets)}`, '']);
+    rows.push(['앞으로 받을 봉급', `월 ${won(h.to.pay)}`, '']);
+    $('#hr-money').innerHTML = rows.map(([k, v, c]) => `<div><dt>${esc(k)}</dt><dd${c ? ` class="${c}"` : ''}>${esc(v)}</dd></div>`).join('');
+  }
+
   function showEnding(first) {
     const v = CASE.verdicts.find(x => x.id === S.verdict);
     if (!v) return;
@@ -267,6 +315,7 @@
     $('#clip-h').textContent = v.headline;
     $('#clip-s').textContent = v.sub;
     $('#end-story').innerHTML = E.story.map(p => `<p>${esc(p)}</p>`).join('');
+    renderHR();
     $('#end-order').innerHTML = `<p class="ord-l">${NUM[CASE.verdicts.indexOf(v)]} ${esc(v.label)}</p>` +
       `<ul class="ord">${v.lines.map(([w, x]) => `<li><span>${esc(w)}</span>${esc(x)}</li>`).join('')}</ul>`;
     $('#end-review').textContent = v.review;
@@ -282,6 +331,152 @@
     dEnd.scrollTop = 0;
   }
 
+  /* ---------- 판사 정보: 명패, 봉급, 재산 ---------- */
+  function renderProfile(flash) {
+    const P = CAREER.profile(), p = CAREER.post();
+    $('#t-post').textContent = p.title;
+    const nm = $('#t-name');
+    nm.textContent = P.name || '이름을 정해 주세요';
+    nm.classList.toggle('empty', !P.name);
+    $('#t-court').textContent = p.court;
+    const pay = `월 ${CAREER.won(p.pay)}`, assets = CAREER.won(P.assets);
+    [['#t-pay', pay], ['#bar-pay', pay], ['#t-assets', assets], ['#bar-assets', assets]].forEach(([sel, txt]) => {
+      const el = $(sel);
+      if (flash && el.textContent !== txt) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }
+      el.textContent = txt;
+    });
+    $('#t-btn-start').textContent = S.started && !S.verdict ? '이어하기' : '게임시작';
+  }
+
+  function stampPlate() {
+    const pl = $('#t-plate');
+    pl.classList.remove('stamped');
+    void pl.offsetWidth;
+    pl.classList.add('stamped');
+  }
+
+  /* ---------- 타이틀 화면 ---------- */
+  let leaveTimer = 0;
+  const setInert = on => ['.bar', '.tabs', '.court'].forEach(s => { $(s).inert = on; });
+
+  function showTitle(focus) {
+    clearTimeout(leaveTimer);
+    if (typer) typer.done();
+    [dIntro, dVerdict, dReset, dEnd, dGuide, dSet].forEach(d => { if (d.open) d.close(); });
+    S.screen = 'title';
+    renderProfile();
+    setInert(true);
+    title.classList.remove('leaving');
+    title.hidden = false;
+    title.scrollTop = 0;
+    SOUND.mode('title');
+    syncSound();
+    if (focus) $('#t-btn-start').focus({ preventScroll: true });
+  }
+
+  function hideTitle() {
+    S.screen = 'court';
+    setInert(false);
+    SOUND.mode('court');
+    clearTimeout(leaveTimer);
+    if (calm()) { title.hidden = true; return; }
+    title.classList.add('leaving');
+    leaveTimer = setTimeout(() => { title.hidden = true; title.classList.remove('leaving'); }, 380);
+  }
+
+  function startGame() {
+    if (!CAREER.profile().name) { openName(startGame); return; }
+    hideTitle();
+    if (S.verdict) { reset(); return; }
+    renderRecord();
+    if (!S.started) showIntro();
+  }
+
+  /* 이름설정: 처음에는 임명장, 그다음부터는 이름만 바꾼다 */
+  let afterName = null;
+  function openName(next) {
+    const P = CAREER.profile(), first = !P.name;
+    afterName = typeof next === 'function' ? next : null;
+    dName.classList.toggle('edit', !first);
+    $('#name-k').textContent = first ? '임 명 장' : '이름설정';
+    $('#name-h').textContent = first ? '판사의 이름을 정해 주세요' : '이름을 바꿉니다';
+    $('#name-sub').textContent = first ? '이 이름이 명패와 공판기록에 적힙니다.' : `지금 이름은 ${P.name}입니다.`;
+    $('#name-post').textContent = CAREER.post().full;
+    $('#name-date').textContent = todayKo();
+    $('#name-help').textContent = first ? `${CAREER.NAME_MAX}자까지. 나중에 ‘이름설정’에서 바꿀 수 있습니다.` : `${CAREER.NAME_MAX}자까지 쓸 수 있습니다.`;
+    $('#name-ok').textContent = first ? '임명 받기' : '저장';
+    $('#name-cancel').hidden = first;
+    $('#name-err').hidden = true;
+    const inp = $('#name-in');
+    inp.value = P.name;
+    inp.removeAttribute('aria-invalid');
+    show(dName);
+    inp.focus();
+    if (P.name) inp.select();
+  }
+
+  /* 게임설명: 판결과 인사, 재판부 승진과 봉급, 법원 서열 */
+  function openGuide() {
+    const P = CAREER.profile(), here = CAREER.post(), won = CAREER.won;
+    $('#g-rules').innerHTML = CAREER.RULES.map(r =>
+      `<tr><td><b>${esc(r.result)}</b></td><td><span class="hr-l">${esc(r.hr)}</span><span class="hr-d">${esc(r.detail)}</span></td><td>${esc(r.money)}</td></tr>`
+    ).join('');
+    $('#g-div-court').textContent = `(${here.court})`;
+    $('#g-divs').innerHTML = CAREER.DIVS.map((d, i) => {
+      const p = CAREER.post(P.court, d), now = d === P.div;
+      return `<tr${now ? ' class="now"' : ''}><td class="num">${i + 1}</td><th scope="row">${esc(p.title)}${now ? '<em>지금</em>' : ''}</th><td class="pay">월 ${esc(won(p.pay))}</td></tr>`;
+    }).join('');
+    $('#g-courts').innerHTML = CAREER.COURTS.map((c, i) => {
+      const [lo, hi] = CAREER.payRange(c.id), now = c.id === P.court;
+      return `<tr${now ? ' class="now"' : ''}><td class="num">${i + 1}</td><th scope="row">${esc(c.name)}${now ? '<em>지금</em>' : ''}${c.id === CAREER.START.court ? '<i>시작</i>' : ''}</th>` +
+        `<td class="pay">월 ${esc(won(lo))} ~ ${esc(won(hi))}</td></tr>`;
+    }).join('');
+    show(dGuide);
+    dGuide.scrollTop = 0;
+  }
+
+  /* 설정: 음악 소리, 소리 켜기·끄기 */
+  function syncSound() {
+    const st = SOUND.settings(), locked = SOUND.locked();
+    const vol = $('#set-vol');
+    vol.value = st.vol;
+    vol.disabled = !st.on;
+    $('#set-vol-o').textContent = `${st.vol}%`;
+    $('#set-on').setAttribute('aria-checked', String(st.on));
+    $('#set-on-t').textContent = st.on ? '켜짐' : '꺼짐';
+    $('#btn-sound').setAttribute('aria-pressed', String(st.on));
+    $('#set-note').textContent = !SOUND.supported ? '이 브라우저에서는 소리를 낼 수 없습니다.'
+      : st.on && locked ? '브라우저는 화면을 한 번 누르기 전까지 소리를 막습니다. 아무 곳이나 누르면 음악이 시작됩니다.' : '';
+    $('#t-music').hidden = !(SOUND.supported && st.on && locked);
+  }
+
+  /* 타이틀의 글자들이 음악의 심장 박동에 맞춰 조금 흔들린다. 음악이 없으면 3.3초마다 혼자 흔들린다.
+     버튼은 흔들지 않는다. CSS 등장 애니메이션과 겹치지 않도록 translate 속성만 움직인다. */
+  let musicBeats = false;
+  function thumpTitle(strong) {
+    if (S.screen !== 'title' || title.hidden || calm() || document.hidden) return;
+    const a = strong ? 2.6 : 1.6, opt = { duration: strong ? 640 : 480, easing: 'ease-out' };
+    const frames = { translate: [`${a}px ${-a * 0.6}px`, `${-a}px ${a * 0.6}px`, `${a * 0.45}px 0px`, `${-a * 0.2}px 0px`, '0px 0px'] };
+    try {
+      $$('.t-quote, .t-id, .t-logo, .t-sub').forEach(el => el.animate(frames, opt));
+      $('.t-vig').animate({ opacity: [strong ? 0.74 : 0.86, 1] }, { duration: 700, easing: 'ease-out' });
+    } catch (e) { /* Web Animations를 지원하지 않는 브라우저 */ }
+  }
+  SOUND.on('beat', thumpTitle);
+  SOUND.on('state', st => { musicBeats = st.playing; syncSound(); });
+  setInterval(() => { if (!musicBeats) thumpTitle(true); }, 3333);
+
+  /* 브라우저는 첫 입력 전에는 소리를 막는다: 첫 클릭이나 키 입력 때 소리를 깨운다 */
+  const wake = () => {
+    SOUND.unlock();
+    if (!SOUND.locked()) {
+      window.removeEventListener('pointerdown', wake, true);
+      window.removeEventListener('keydown', wake, true);
+    }
+  };
+  window.addEventListener('pointerdown', wake, true);
+  window.addEventListener('keydown', wake, true);
+
   /* ---------- 시작과 초기화 ---------- */
   function showIntro() {
     $('#intro-go').textContent = S.started ? '기록으로 돌아가기' : '개정합니다';
@@ -291,13 +486,16 @@
   function reset() {
     if (typer) typer.done();
     [dVerdict, dReset, dEnd].forEach(d => { if (d.open) d.close(); });
-    S = fresh();
+    S = Object.assign(fresh(), { screen: 'court' });
     pick = null;
+    renderRecord();
     renderSide('pros');
     renderSide('def');
     setTab('doc');
     updateFinal();
+    renderProfile();
     ['#pane-pros', '#pane-doc', '#pane-def'].forEach(s => { $(s).scrollTop = 0; });
+    SOUND.mode('court');
     showIntro();
   }
 
@@ -308,18 +506,32 @@
       return list.filter((id, i) => list.indexOf(id) === i && SIDE[side].questions.some(q => q.id === id)).slice(0, MAX_Q);
     };
     S = Object.assign(fresh(), {
+      screen: d.screen === 'court' ? 'court' : 'title',
       started: !!d.started,
       asked: { pros: keep('pros'), def: keep('def') },
       open: { pros: !!(d.open && d.open.pros), def: !!(d.open && d.open.def) },
       verdict: CASE.verdicts.some(v => v.id === d.verdict) ? d.verdict : null,
       tab: ['pros', 'doc', 'def'].includes(d.tab) ? d.tab : 'doc'
     });
+    S.hr = S.verdict && d.hr && typeof d.hr === 'object' && d.hr.from && d.hr.to ? d.hr : null;
     renderRecord();
     renderSide('pros');
     renderSide('def');
     setTab(S.tab);
     updateFinal();
-    if (!S.started) showIntro();
+    renderProfile();
+    syncSound();
+    if (S.screen === 'title') {
+      showTitle(false);
+      if (!CAREER.profile().name) {
+        setTimeout(() => { if (S.screen === 'title' && !$('dialog[open]')) openName(); }, calm() ? 0 : 1100);
+      }
+    } else {
+      title.hidden = true;
+      setInert(false);
+      SOUND.mode('court');
+      if (!S.started) showIntro();
+    }
   }
 
   /* ---------- 이벤트 ---------- */
@@ -337,8 +549,10 @@
   $('#btn-final').addEventListener('click', openVerdict);
   $('#btn-help').addEventListener('click', showIntro);
   $('#btn-reset').addEventListener('click', () => show(dReset));
+  $('#btn-title').addEventListener('click', () => showTitle(true));
+  $('#btn-sound').addEventListener('click', () => { SOUND.setOn(!SOUND.settings().on); syncSound(); });
   $('#reset-go').addEventListener('click', reset);
-  dIntro.addEventListener('close', () => { S.started = true; });
+  dIntro.addEventListener('close', () => { S.started = true; renderProfile(); });
 
   $('#v-list').addEventListener('change', e => {
     if (!e.target.matches('input[name=verdict]')) return;
@@ -350,7 +564,40 @@
   $('#v-back').addEventListener('click', () => stage('choose'));
   $('#v-go').addEventListener('click', pronounce);
   $('#end-close').addEventListener('click', () => dEnd.close());
+  $('#end-title').addEventListener('click', () => showTitle(true));
   $('#end-again').addEventListener('click', reset);
+  dEnd.addEventListener('close', () => { if (S.screen === 'court') SOUND.mode('court'); });
+
+  $('#t-btn-start').addEventListener('click', startGame);
+  $('#t-btn-name').addEventListener('click', () => openName());
+  $('#t-btn-guide').addEventListener('click', openGuide);
+  $('#t-btn-set').addEventListener('click', () => { syncSound(); show(dSet); });
+  $('#t-music').addEventListener('click', () => { SOUND.unlock(); syncSound(); });
+  $('#guide-close').addEventListener('click', () => dGuide.close());
+
+  $('#name-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const inp = $('#name-in'), err = $('#name-err');
+    if (!CAREER.setName(inp.value)) {
+      err.textContent = '이름을 한 글자 이상 입력해 주세요.';
+      err.hidden = false;
+      inp.setAttribute('aria-invalid', 'true');
+      inp.focus();
+      return;
+    }
+    const next = afterName;
+    afterName = null;
+    dName.close();
+    renderProfile();
+    renderRecord();
+    stampPlate();
+    if (next) next();
+  });
+  $('#name-cancel').addEventListener('click', () => dName.close());
+  dName.addEventListener('close', () => { afterName = null; });
+
+  $('#set-vol').addEventListener('input', e => { SOUND.setVol(e.target.value); $('#set-vol-o').textContent = `${SOUND.settings().vol}%`; });
+  $('#set-on').addEventListener('click', () => { SOUND.setOn(!SOUND.settings().on); syncSound(); });
 
   /* 새 버전이 올라와도 진행 상황을 이어 가도록 상태를 넘긴다 */
   const hot = window.claude && window.claude.hot;
