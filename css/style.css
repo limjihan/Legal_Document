@@ -768,3 +768,85 @@ dialog.call[data-kind=caught] .call-b.yes{background:#e5484d;color:#fff}
 @media (prefers-reduced-motion:reduce){
   dialog.call .call-av,dialog.call .call-i,.newsflash .nf-paper,.newsflash .nf-tag{animation:none!important;transition:none!important}
 }
+
+/* 양형 사정: questions about remorse, petitions or obstruction rather than the evidence */
+.tagk.circ{background:#e6eef6;color:#1f3d5c;border:1px solid #5b7fa3}
+
+/* 승진 청탁하기: the red button under the defense questions while the judge is held back */
+.q.promo-q{border-color:#ff8a80;background:var(--seal);color:#fff;font-weight:700;animation:promo-pulse 2.4s ease-out 3}
+.q.promo-q:hover:not(:disabled){background:#d01c24;border-color:#ffb3ac}
+.q.promo-q:disabled{background:#5c1c1f;border-color:#8f2a2e;color:#ffcdc8}
+.q.promo-q em{border-color:#ffb3ac;color:#ffe1de}
+@keyframes promo-pulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 14px rgba(229,72,77,0)}}
+.call-tag.promo{border-color:#ff7d70;color:#ffb3ac}
+.v-call.promo{border-color:var(--seal);background:#fdecea;color:#6b0d12}
+
+/* the messenger with the defense counsel */
+dialog.chat{width:min(420px,calc(100% - 24px));border-radius:22px;background:#dfe5ec;color:#121820;overflow:hidden;box-shadow:0 30px 70px -20px #000}
+dialog.chat::backdrop{background:rgba(8,6,4,.84)}
+.msgr{display:flex;flex-direction:column;max-height:min(680px,calc(100vh - 24px));max-height:min(680px,calc(100dvh - 24px))}
+.msgr-top{display:flex;align-items:center;gap:12px;padding:16px 18px;background:#1e2632;color:#eef2f7}
+.msgr-av{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:#3a4656;color:#9fb0c4}
+.msgr-av svg{width:28px;height:28px}
+.msgr-id h2{margin:0;font:700 18px/1.3 var(--sans)}
+.msgr-id p{margin:2px 0 0;font-size:13px;line-height:1.45;color:#9fb0c4}
+.msgr-log{flex:1 1 auto;min-height:180px;overflow-y:auto;list-style:none;margin:0;padding:16px 14px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:84%;padding:10px 13px;border-radius:16px;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.m.sys{align-self:center;max-width:100%;padding:6px 12px;border-radius:99px;background:rgba(18,24,32,.08);color:#4a5868;font-size:12.5px;text-align:center}
+.m.me{align-self:flex-end;border-bottom-right-radius:4px;background:#355f9e;color:#fff}
+.m.them{align-self:flex-start;border-bottom-left-radius:4px;background:#fff;color:#121820}
+.m.typing{display:flex;gap:4px;padding:14px}
+.m.typing i{width:7px;height:7px;border-radius:50%;background:#8a96a5;animation:typing 1s ease-in-out infinite}
+.m.typing i:nth-child(2){animation-delay:.15s}
+.m.typing i:nth-child(3){animation-delay:.3s}
+@keyframes typing{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+.msgr-warn{margin:0 14px 12px;padding:10px 12px;border:1px solid var(--seal);border-radius:10px;background:#fdecea;color:#6b0d12;font-size:14px;line-height:1.6}
+.msgr-in{display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-top:1px solid #c9d1db;background:#f4f6f9}
+.msgr-draft{flex:1;margin:0;padding:9px 12px;border:1px solid #c9d1db;border-radius:14px;background:#fff;font-size:15px;line-height:1.55}
+.msgr-send{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#355f9e;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.msgr-send:hover{background:#2b4f86}
+.msgr-foot{display:flex;justify-content:flex-end;gap:10px;padding:10px 12px 14px;background:#f4f6f9}
+.msgr-foot .plain,.msgr-foot .primary{min-height:44px}
+
+/* the inspection: splitting the bribe between the politician and the inspector */
+dialog.bribe{width:min(560px,calc(100% - 24px));border-top:6px solid var(--seal)}
+.br-k{margin:0 0 6px;font:700 13px/1.4 var(--sans);letter-spacing:.14em;color:var(--seal)}
+.br-lead{margin:12px 0 0;font:16px/1.75 var(--serif)}
+.br-hints{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.br-hints li{padding:9px 12px;border-left:3px solid #b9aa9c;background:#f6f2ed;font-size:14.5px;line-height:1.65;color:var(--ink2)}
+.br-give{margin-top:18px;padding-top:14px;border-top:1px solid var(--rule)}
+.br-cap{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0 0 6px;font-size:15px}
+.br-cap b{font-variant-numeric:tabular-nums}
+.br-cap span{flex-basis:100%;font-size:13px;color:var(--ink2)}
+.br-row{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 0;border-bottom:1px solid var(--rule2)}
+.br-who{display:grid;margin:0}
+.br-who b{font-size:16px}
+.br-who span{font-size:13px;color:var(--ink2)}
+.br-step{display:flex;align-items:center;gap:8px}
+.br-b{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--rule);border-radius:50%;background:#fff;color:var(--ink);font:700 20px/1 var(--sans);cursor:pointer}
+.br-b:hover:not(:disabled){border-color:var(--ink)}
+.br-b:disabled{opacity:.35;cursor:not-allowed}
+.br-step output{min-width:6.5em;text-align:center;font:700 16px/1.3 var(--sans);font-variant-numeric:tabular-nums}
+.br-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:12px 0 0;font-size:15px}
+.br-sum b{color:var(--seal);font-variant-numeric:tabular-nums}
+.br-sum span{margin-left:auto;font-size:13px;color:var(--ink2)}
+.br-res{margin:16px 0 0;padding:12px 14px;border-radius:8px;background:#f6f2ed;font:16px/1.75 var(--serif)}
+dialog.bribe[data-stage=ok] .br-res{border:1px solid #c48a1a;background:#fdf6e6;color:#5a3a00}
+dialog.bribe[data-stage=fail] .br-res{border:1px solid var(--seal);background:#fdecea;color:#6b0d12}
+@media (max-width:420px){.br-row{flex-wrap:wrap}.br-step{margin-left:auto}}
+
+/* worst fame, the bribe-bought clear, money paid out */
+.st.dirty{background:#3a0d10;color:#ffb3ac;border:1px solid #8f2a2e}
+.f-worst svg,.f-worst .fame-v{color:#ff5a4f}
+.hr-money .f-worst,.g-fame.f-worst{color:var(--seal)}
+.hr-money .dirty-out{color:#8a1a1f}
+
+/* five-minute wait after a trial, and trials that must be passed again */
+.d.cool .d-btn:disabled{cursor:not-allowed;border-style:dashed;background:#f4f0ea;color:var(--ink2)}
+.d-wait{font:600 12.5px/1.3 var(--sans);color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wait-note{margin:12px 0 0;padding:10px 12px;border:1px solid #b9aa9c;border-radius:6px;background:#f6f2ed;color:var(--ink2);font-size:15px;line-height:1.6}
+.plain:disabled{border-color:var(--rule2);background:#f6f2ed;color:#8d837b;cursor:not-allowed;font-variant-numeric:tabular-nums}
+
+@media (prefers-reduced-motion:reduce){
+  .q.promo-q,.m.typing i{animation:none!important}
+}

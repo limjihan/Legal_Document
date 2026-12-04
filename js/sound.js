@@ -274,6 +274,15 @@ window.LD_SOUND = (() => {
       pad(c, g.sting, [62, 63], t + 0.8, 2.8, { cutoff: 1400, level: 0.02, attack: 1.4, release: 2 });
       thump(c, g.sting, t + 3.2, 0.6);
     },
+    /* 청탁 클리어: 승진의 화음이 한 음 어긋나고, 낮은 울림으로 끝난다 */
+    e5(c, g, t) {
+      const o = { cutoff: 1800, level: 0.05, attack: 0.3, release: 1.6 };
+      pad(c, g.sting, [50, 54, 57, 62], t, 1.1, o);
+      pad(c, g.sting, [50, 54, 57, 63], t + 1.1, 1.4, Object.assign({}, o, { cutoff: 1200, detune: 18 }));
+      bell(c, g.sting, 75, t + 1.1, 0.05);
+      pad(c, g.sting, [38, 44, 50], t + 2.4, 2.6, { cutoff: 600, level: 0.06, attack: 0.8, release: 2.2, detune: 12 });
+      thump(c, g.sting, t + 2.4, 0.5);
+    },
     /* 휴대전화 벨소리: 두 음을 빠르게 번갈아 두 번 울린다 */
     ring(c, g, t) {
       [0, 0.9].forEach(b => {
@@ -407,7 +416,7 @@ window.LD_SOUND = (() => {
   }
 
   /* 시험·미리듣기용: 화면에 소리를 내지 않고 몇 초 분량을 만들어 AudioBuffer로 돌려준다.
-     what: 'title' | 'court' | 'gavel' | 'e1'~'e4' | 'ring' */
+     what: 'title' | 'court' | 'gavel' | 'e1'~'e5' | 'ring' */
   function render(sec, what, rate) {
     if (!OAC) return Promise.reject(new Error('OfflineAudioContext를 쓸 수 없습니다.'));
     const len = Math.ceil((sec || 27) * (rate || 22050));

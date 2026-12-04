@@ -293,8 +293,8 @@
     <p class="intro-role" id="intro-role">당신은 이 사건의 재판장입니다.</p>
     <ol class="rules">
       <li>가운데 공판기록에서 사건의 개요, 당사자 관계, 증거의 여부와 상태(최상·상·하)를 확인하세요.</li>
-      <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 그중 하나는 판단을 흐리는 질문입니다. 어떤 답변에는 질문하지 않은 덤 정보가 붙어 있습니다.</li>
-      <li>준비가 되면 오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고하세요. 판결 결과는 재산과 명성, 인사에 반영되고, 재판을 끝내면 로비에서 다음 재판이 열립니다.</li>
+      <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 하나는 증거를 묻는 질문, 하나는 반성·탄원서·수사 방해처럼 형을 정할 때 보는 사정을 묻는 질문, 하나는 판단을 흐리는 질문입니다. 어떤 답변에는 질문하지 않은 덤 정보가 붙어 있습니다.</li>
+      <li>준비가 되면 오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고하세요. 판결 결과는 재산과 명성, 인사에 반영됩니다. 보통 클리어 이상으로 끝내야 로비에서 다음 재판이 열리고, 끝낸 재판은 5분 동안 다시 할 수 없습니다.</li>
     </ol>
     <p class="dlg-note" id="intro-note"></p>
     <div class="dlg-foot"><button class="primary" id="intro-go" value="go">개정합니다</button></div>
@@ -325,6 +325,7 @@
     <h2 id="reset-h">처음부터 다시 할까요?</h2>
     <p class="sub">지금까지 한 질문이 지워지고 이 재판을 처음부터 다시 합니다. 이미 선고한 판결의 결과(재산·명성·인사)와 모은 엔딩은 그대로 남습니다.</p>
     <p class="v-call" id="reset-call" hidden></p>
+    <p class="wait-note" id="reset-wait" hidden></p>
     <div class="dlg-foot">
       <button class="plain" value="cancel">취소</button>
       <button type="button" class="primary" id="reset-go">다시 시작</button>
@@ -367,6 +368,62 @@
     <div class="call-btns">
       <button type="button" class="call-b no" id="call-no"><span class="call-i" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7.2 3.4 9.4 6.6a1.3 1.3 0 0 1-.2 1.7L7.6 9.7a13 13 0 0 0 6.7 6.7l1.4-1.6a1.3 1.3 0 0 1 1.7-.2l3.2 2.2a1.3 1.3 0 0 1 .4 1.7l-1 1.8a2.6 2.6 0 0 1-2.8 1.3C10.2 20.4 3.6 13.8 2.4 6.8a2.6 2.6 0 0 1 1.3-2.8l1.8-1a1.3 1.3 0 0 1 1.7.4z"/></svg></span><span id="call-no-t">거절</span></button>
       <button type="button" class="call-b yes" id="call-yes"><span class="call-i" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7.2 3.4 9.4 6.6a1.3 1.3 0 0 1-.2 1.7L7.6 9.7a13 13 0 0 0 6.7 6.7l1.4-1.6a1.3 1.3 0 0 1 1.7-.2l3.2 2.2a1.3 1.3 0 0 1 .4 1.7l-1 1.8a2.6 2.6 0 0 1-2.8 1.3C10.2 20.4 3.6 13.8 2.4 6.8a2.6 2.6 0 0 1 1.3-2.8l1.8-1a1.3 1.3 0 0 1 1.7.4z"/></svg></span><span id="call-yes-t">받기</span></button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlg-chat" class="chat" aria-labelledby="chat-h" aria-describedby="chat-sub">
+  <div class="msgr">
+    <header class="msgr-top">
+      <span class="msgr-av" aria-hidden="true"><svg viewBox="0 0 64 64"><g fill="currentColor"><circle cx="32" cy="23" r="11.5"/><path d="M11 57c1.6-12.2 10-19.5 21-19.5S51.4 44.8 53 57z"/></g></svg></span>
+      <div class="msgr-id">
+        <h2 id="chat-h">변호인</h2>
+        <p id="chat-sub"></p>
+      </div>
+    </header>
+    <ol class="msgr-log" id="chat-log" aria-live="polite"></ol>
+    <p class="msgr-warn" id="chat-warn" hidden></p>
+    <div class="msgr-in" id="chat-in">
+      <p class="msgr-draft" id="chat-draft"></p>
+      <button type="button" class="msgr-send" id="chat-send">보내기</button>
+    </div>
+    <div class="msgr-foot">
+      <button type="button" class="plain" id="chat-no">그만두기</button>
+      <button type="button" class="primary" id="chat-done" hidden>재판으로 돌아가기</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlg-bribe" class="bribe" aria-labelledby="bribe-h" aria-describedby="bribe-lead">
+  <div class="dlg">
+    <p class="br-k">법원 감찰단</p>
+    <h2 id="bribe-h">감찰에 걸렸습니다</h2>
+    <p class="br-lead" id="bribe-lead"></p>
+    <ul class="br-hints" id="bribe-hints"></ul>
+    <div class="br-give" id="bribe-give">
+      <p class="br-cap">건넬 수 있는 돈 <b id="bribe-cap"></b><span id="bribe-unit"></span></p>
+      <div class="br-row">
+        <p class="br-who"><b id="br-pol-l"></b><span id="br-pol-s"></span></p>
+        <div class="br-step">
+          <button type="button" class="br-b" data-br="pol" data-d="-1">−</button>
+          <output id="br-pol">0원</output>
+          <button type="button" class="br-b" data-br="pol" data-d="1">+</button>
+        </div>
+      </div>
+      <div class="br-row">
+        <p class="br-who"><b id="br-insp-l"></b><span id="br-insp-s"></span></p>
+        <div class="br-step">
+          <button type="button" class="br-b" data-br="insp" data-d="-1">−</button>
+          <output id="br-insp">0원</output>
+          <button type="button" class="br-b" data-br="insp" data-d="1">+</button>
+        </div>
+      </div>
+      <p class="br-sum">건넬 돈 <b id="br-sum">0원</b><span id="br-left"></span></p>
+    </div>
+    <p class="br-res" id="bribe-res" hidden></p>
+    <div class="dlg-foot">
+      <button type="button" class="plain" id="bribe-no">건네지 않기</button>
+      <button type="button" class="primary" id="bribe-go">건네기</button>
     </div>
   </div>
 </dialog>
@@ -493,9 +550,9 @@
       <h3 id="g-play-h">재판 진행</h3>
       <ol class="rules">
         <li>가운데 공판기록에서 사건의 개요, 당사자 관계, 증거의 여부와 상태(최상·상·하)를 확인합니다.</li>
-        <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 그중 하나는 판단을 흐리는 질문입니다. 어떤 답변에는 질문하지 않은 덤 정보가 붙어 있습니다. 판단을 흐리는 정보는 아니니 참고하세요.</li>
+        <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 하나는 증거를 묻는 질문, 하나는 피고인의 반성, 주변 사람들의 탄원서, 공무집행방해 같은 수사 방해처럼 형을 정할 때 보는 사정(양형 사정)을 묻는 질문, 하나는 판단을 흐리는 질문입니다. 어떤 답변에는 질문하지 않은 덤 정보가 붙어 있습니다. 판단을 흐리는 정보는 아니니 참고하세요.</li>
         <li>오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고합니다. 선고 한 번이 한 달 근무이고, 그달 봉급이 재산에 더해집니다.</li>
-        <li>재판 도중에 뜻밖의 연락이 올 수도 있습니다. 어떻게 응하느냐에 따라 재판의 결말이 달라집니다.</li>
+        <li>재판 도중에 뜻밖의 연락이 올 수도 있고, 승진대상자에서 제외된 판사의 눈에만 보이는 길도 있습니다. 어떻게 하느냐에 따라 재판의 결말이 달라집니다.</li>
       </ol>
     </section>
 
@@ -503,9 +560,9 @@
       <h3 id="g-lobby-h">로비와 승진</h3>
       <ol class="rules">
         <li>게임시작을 누르면 로비가 열립니다. ‘형사재판’에는 형사3부 시절, 2부 시절, 1부 시절이 있고, 재판부마다 재판이 3개씩 있습니다.</li>
-        <li>앞 재판을 끝내야 다음 재판이 열립니다. 판결 결과와 상관없이 선고하면 끝낸 것으로 칩니다.</li>
-        <li>지금 재판부의 재판 3개를 모두 끝내면 <b>형사3부 → 2부 → 1부</b> 순으로 승진합니다. 형사1부를 끝내면 한 단계 위 법원의 형사3부로 발령됩니다.</li>
-        <li>끝낸 재판은 다시 할 수 있고, 다시 해도 봉급과 판결 결과가 똑같이 반영됩니다. 민사재판은 추후 공개됩니다.</li>
+        <li>앞 재판을 <b>보통 클리어 이상</b>으로 끝내야(통과) 다음 재판이 열립니다. 베드 클리어로 끝나면 같은 재판을 다시 해서 통과해야 합니다. 한 번 통과한 재판은 나중에 결과가 나빠도 통과한 것으로 남습니다.</li>
+        <li>지금 재판부의 재판 3개를 모두 통과하면 <b>형사3부 → 2부 → 1부</b> 순으로 승진합니다. 형사1부 재판을 모두 통과하면 한 단계 위 법원의 형사3부로 발령됩니다.</li>
+        <li>끝낸 재판은 결과와 상관없이 <b>5분 동안</b> 다시 할 수 없습니다. 로비에 남은 시간이 나옵니다. 다시 해도 봉급과 판결 결과가 똑같이 반영됩니다. 민사재판은 추후 공개됩니다.</li>
       </ol>
     </section>
 
@@ -515,7 +572,7 @@
         <thead><tr><th scope="col">결과</th><th scope="col">봉급·재산</th><th scope="col">인사</th><th scope="col">명성</th></tr></thead>
         <tbody id="g-rules"></tbody>
       </table></div>
-      <p class="g-lead g-after">명성은 가장 최근 판결로 정해지고 로비의 소속 카드에 나옵니다. 중징계로 내려간 자리는 이미 끝낸 곳이라, 그곳에서 재판을 하나 더 끝내면 다시 올라갑니다. 서울북부지방법원 형사3부는 더 내려갈 곳이 없어 승진대상자에서 제외되고, 다음 승진 심사 한 번에서 빠집니다. 중징계를 받은 판결로는 승진하지 않습니다.</p>
+      <p class="g-lead g-after">명성은 가장 최근 판결로 정해지고 로비의 소속 카드에 나옵니다. 중징계로 내려간 자리는 이미 통과한 곳이라, 그곳에서 재판을 한 번 더 통과하면 다시 올라갑니다. 서울북부지방법원 형사3부는 더 내려갈 곳이 없어 승진대상자에서 제외되고, 다음 승진 심사 한 번에서 빠집니다. 보통 클리어에 못 미친 판결로는 승진하지 않습니다.</p>
     </section>
 
     <section aria-labelledby="g-div-h">
@@ -567,6 +624,7 @@
 <script src="js/sound.js"></script>
 <script src="js/cases/case01-boramae.js"></script>
 <script src="js/cases/case02-actor.js"></script>
+<script src="js/cases/case03-politician.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
