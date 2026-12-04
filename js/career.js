@@ -6,10 +6,15 @@
  * 재판 순서
  *   - 재판부마다 재판이 3개(SLOTS) 있다. 사건 파일의 slot: { court, div, no } 가 그 사건의 자리다.
  *   - 앞 재판을 끝내야(판결 결과와 상관없이) 다음 재판이 열린다.
- *   - 지금 재판부의 재판을 모두 끝내면 한 단계 위 재판부로 승진한다. 탄핵을 받은 판결로는 승진하지 않는다.
+ *   - 지금 재판부의 재판을 모두 끝내면 한 단계 위 재판부로 승진한다. 중징계를 받은 판결로는 승진하지 않는다.
  *   - 형사1부의 재판을 모두 끝내면 한 단계 위 법원의 형사3부로 발령된다.
- *   - 탄핵을 받으면 한 단계 아래 재판부로 내려간다(형사3부는 그대로). 내려간 재판부는 이미 끝낸 곳이라,
- *     그곳에서 재판을 하나 더 끝내면 다시 올라간다.
+ *   - 중징계(감봉 2,000만원)를 받으면 한 단계 내려간다.
+ *       형사1부 → 2부, 2부 → 3부.
+ *       형사3부면 한 단계 아래 법원의 형사1부로 좌천된다.
+ *       시작 자리(서울북부지방법원 형사3부)는 더 내려갈 곳이 없어 승진대상자에서 제외된다(hold):
+ *       다음 승진 심사 한 번에서 빠진다.
+ *     내려간 자리는 이미 끝낸 곳이라, 그곳에서 재판을 하나 더 끝내면 다시 올라간다.
+ *   - 소속사에서 받은 돈처럼 판결 밖에서 생긴 돈은 apply()의 extra로 넘긴다.
  */
 window.LD_CAREER = (() => {
   /* 법원 서열: 위가 높다. base는 형사재판3부 기준 월 봉급(만원). */
@@ -43,29 +48,32 @@ window.LD_CAREER = (() => {
   const FAME_NONE = '아직 알려지지 않음';
   const fameLabel = k => FAME[k] || FAME_NONE;
 
-  /* 판결 결과(엔딩)별 보상과 처분: 게임설명 표, 인사 발령 카드, 로비가 같이 쓴다 */
+  /* 판결 결과(엔딩)별 보상과 처분: 게임설명 표, 인사 발령 카드, 로비가 같이 쓴다.
+     e4는 중징계: 감봉에 더해 한 단계 내려간다(heavy). */
   const RULES = {
     e1: { clear: '퍼펙트 클리어', grade: 'top', result: '훌륭한 판결', fame: 'top', bonus: { label: '특활비', amount: 500 }, praise: true },
     e2: { clear: '보통 클리어', grade: 'mid', result: '적당한 판단', fame: 'mid' },
     e3: { clear: '베드 클리어', grade: 'bad', result: '좋지 않은 판결', fame: 'bad', fine: { label: '감봉', amount: 3000 } },
-    e4: { clear: '베드 클리어', grade: 'bad', result: '법을 왜곡한 판결', fame: 'bad', impeach: true, noPay: true, lose: 0.5 }
+    e4: { clear: '베드 클리어', grade: 'bad', result: '법을 왜곡한 판결', fame: 'bad', fine: { label: '중징계 감봉', amount: 2000 }, heavy: true }
   };
   const ENDINGS = Object.keys(RULES);
+
+  const idx = id => Math.max(0, COURTS.findIndex(c => c.id === id));
+  const pay = (court, div) => COURTS[idx(court)].base + DIV_PAY[div];
+  const FLOOR = idx(START.court);   // 이 법원의 형사3부보다 아래로는 내려가지 않는다
+  /* 로비의 승진 단계에 쓰는 짧은 법원 이름(서울중앙지법) */
+  const courtShort = c => c.name.replace('지방법원', '지법').replace('고등법원', '고법');
 
   /* 게임설명 표에 쓰는 문장 */
   function describe(ending) {
     const r = RULES[ending];
-    const money = r.noPay ? `봉급 없음, 재산의 ${r.lose === 0.5 ? '절반' : Math.round(r.lose * 100) + '%'}을 잃음`
-      : r.bonus ? `봉급 + ${r.bonus.label} ${won(r.bonus.amount)}`
-      : r.fine ? `봉급 − ${r.fine.label} ${won(r.fine.amount)}` : '봉급';
-    const hr = r.impeach ? '탄핵: 한 단계 아래 재판부로 내려갑니다(형사3부는 그대로).'
+    const money = r.bonus ? `봉급 + ${r.bonus.label} ${won(r.bonus.amount)}`
+      : r.fine ? `봉급 − 감봉 ${won(r.fine.amount)}` : '봉급';
+    const hr = r.heavy ? `중징계: 한 단계 아래 재판부로(1부 → 2부, 2부 → 3부). 형사3부면 아래 법원으로 좌천, ${COURTS[FLOOR].name} 형사3부면 승진대상자 제외.`
       : r.praise ? '자리는 그대로. 동료들의 응원, 언론과 시민단체의 칭찬을 받습니다.'
       : r.fine ? '자리는 그대로. 감봉 징계를 받습니다.' : '자리는 그대로.';
     return { ending, clear: r.clear, grade: r.grade, result: r.result, money, hr, fame: fameLabel(r.fame) };
   }
-
-  const idx = id => Math.max(0, COURTS.findIndex(c => c.id === id));
-  const pay = (court, div) => COURTS[idx(court)].base + DIV_PAY[div];
 
   function cleanName(s) {
     const t = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
@@ -93,6 +101,7 @@ window.LD_CAREER = (() => {
       div: !old && DIVS.includes(o.div) ? o.div : START.div,
       assets: Number.isFinite(o.assets) && o.assets >= 0 ? Math.round(o.assets) : START.assets,
       fame: !old && Object.prototype.hasOwnProperty.call(FAME, o.fame) ? o.fame : START.fame,
+      hold: !old && o.hold === true,
       trials: Number.isInteger(o.trials) && o.trials >= 0 ? o.trials : 0,
       log: old ? cleanLog(null) : cleanLog(o.log)
     };
@@ -144,7 +153,20 @@ window.LD_CAREER = (() => {
   function progress() {
     const b = board().find(x => x.state === 'now');
     const next = b.slots.find(s => s.status === 'open' || s.status === 'soon') || null;
-    return { post: b.post, done: b.done, total: SLOTS, complete: b.complete, next: next ? { no: next.no, case: next.case } : null };
+    return { post: b.post, done: b.done, total: SLOTS, complete: b.complete, hold: P.hold, next: next ? { no: next.no, case: next.case } : null };
+  }
+
+  /* 로비의 승진 안내: 다음 자리와 오르는 봉급, 승진까지 남은 재판, 승진 단계 */
+  function outlook() {
+    const now = post(), i = idx(P.court), pr = progress();
+    const up = P.div > 1 ? post(P.court, P.div - 1) : i > 0 ? post(COURTS[i - 1].id, 3) : null;
+    const left = up ? (pr.complete ? 1 : SLOTS - pr.done) + (P.hold ? 1 : 0) : 0;
+    const ladder = DIVS.slice().reverse().map(d => {
+      const p = post(P.court, d);
+      return { label: p.short, pay: p.pay, state: d === P.div ? 'now' : d > P.div ? 'done' : 'next' };
+    });
+    if (i > 0) ladder.push({ label: courtShort(COURTS[i - 1]), pay: pay(COURTS[i - 1].id, 3), state: 'court' });
+    return { now, up, kind: !up ? 'top' : P.div > 1 ? 'promote' : 'transfer', raise: up ? up.pay - now.pay : 0, left, done: pr.done, total: SLOTS, complete: pr.complete, hold: P.hold, ladder };
   }
 
   function setName(name) {
@@ -160,9 +182,12 @@ window.LD_CAREER = (() => {
     return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
   }
 
-  /* 판결 한 번 = 한 달. 봉급을 받고, 판결 결과에 따라 보상·징계·명성이 바뀌고, 재판 순서에 따라 인사가 난다. */
-  function apply(caseId, ending) {
-    const R = RULES[ending] || RULES.e2;
+  /* 판결 한 번 = 한 달. 봉급을 받고, 판결 결과에 따라 보상·징계·명성이 바뀌고, 재판 순서에 따라 인사가 난다.
+     ending은 RULES의 키(e1~e4). opts.extra = { label, amount }: 판결 밖에서 들어온 돈(만원). */
+  function apply(caseId, ending, opts) {
+    if (!RULES[ending]) ending = 'e2';
+    const R = RULES[ending], o = opts && typeof opts === 'object' ? opts : {};
+    const ex = o.extra && Number.isFinite(o.extra.amount) ? { label: String(o.extra.label || '기타 수입'), amount: Math.round(o.extra.amount) } : null;
     const c = cases().find(x => x && x.id === caseId), s = c && c.slot;
     const from = post(), assets0 = P.assets, fame0 = P.fame, i = idx(P.court);
     const inNow = !!s && s.court === P.court && s.div === P.div;
@@ -175,23 +200,27 @@ window.LD_CAREER = (() => {
     }
 
     /* 돈 */
-    const paid = R.noPay ? 0 : from.pay;
+    const paid = from.pay;
     const bonus = R.bonus ? R.bonus.amount : 0;
-    let cost = 0, costLabel = '';
-    if (R.fine) { cost = R.fine.amount; costLabel = R.fine.label; }
-    if (R.lose) { cost = Math.floor(P.assets * R.lose); costLabel = '탄핵 소송 비용(재산의 절반)'; }
-    P.assets = Math.max(0, P.assets + paid + bonus - cost);
+    const extra = ex ? ex.amount : 0;
+    const cost = R.fine ? R.fine.amount : 0, costLabel = R.fine ? R.fine.label : '';
+    P.assets = Math.max(0, P.assets + paid + bonus + extra - cost);
 
     /* 명성: 이번 판결로 정해진다 */
     P.fame = R.fame;
 
-    /* 인사 */
+    /* 인사.
+       move: stay 그대로, promote 승진, transfer 위 법원으로 발령,
+             demote 아래 재판부로 강등, down 아래 법원으로 좌천, hold 승진대상자 제외
+       note: held 승진대상자 제외로 이번 승진 심사에서 빠짐, top 더 오를 자리가 없음 */
     let move = 'stay', note = '';
-    if (R.impeach) {
+    if (R.heavy) {
       if (P.div < 3) { P.div += 1; move = 'demote'; }
-      else note = 'floor';
+      else if (i < FLOOR) { P.court = COURTS[i + 1].id; P.div = 1; move = 'down'; }
+      else { P.hold = true; move = 'hold'; }
     } else if (inNow && divDone(P.court, P.div)) {
-      if (P.div > 1) { P.div -= 1; move = 'promote'; }
+      if (P.hold) { P.hold = false; note = 'held'; }
+      else if (P.div > 1) { P.div -= 1; move = 'promote'; }
       else if (i > 0) { P.court = COURTS[i - 1].id; P.div = 3; move = 'transfer'; }
       else note = 'top';
     }
@@ -199,15 +228,15 @@ window.LD_CAREER = (() => {
     save();
 
     return {
-      caseId, ending, clear: R.clear, grade: R.grade, move, note, inNow, replay: !!old,
-      from, to: post(), paid, bonus, bonusLabel: R.bonus ? R.bonus.label : '', cost, costLabel,
-      assets0, assets: P.assets, fame0, fame: P.fame, date: today(), trial: P.trials
+      caseId, ending, clear: R.clear, grade: R.grade, heavy: !!R.heavy, move, note, inNow, replay: !!old,
+      from, to: post(), paid, bonus, bonusLabel: R.bonus ? R.bonus.label : '', extra, extraLabel: ex ? ex.label : '',
+      cost, costLabel, assets0, assets: P.assets, fame0, fame: P.fame, hold: P.hold, date: today(), trial: P.trials
     };
   }
 
   return {
     COURTS, DIVS, SLOTS, START, RULES, ENDINGS, FAME, FAME_NONE, NAME_MAX,
-    won, cleanName, post, nextCourt, setName, apply, board, progress, describe, fameLabel,
+    won, cleanName, post, nextCourt, setName, apply, board, progress, outlook, describe, fameLabel,
     profile: () => Object.assign({}, P, { log: Object.assign({}, P.log) }),
     payRange: id => [pay(id, 3), pay(id, 1)]
   };

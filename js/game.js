@@ -3,6 +3,7 @@
  * 화면은 셋이다: 타이틀 → 로비(재판 고르기) → 법정.
  * 사건 데이터는 js/cases/*.js 가 window.LD_CASES 에 넣고, 사건의 slot 이 로비에서의 자리를 정한다.
  * 판사의 이름·자리·재판 순서·봉급·재산·명성은 js/career.js, 음악과 효과음은 js/sound.js 가 맡는다.
+ * 사건에 call 이 있으면 재판 중에 청탁 전화가 걸려 온다(받기·거절 → 승낙·거절 → 감찰, 거래, 협박).
  */
 {
   const CASES = (window.LD_CASES || []).filter(c => c && c.id && c.pros && c.def && c.verdicts && c.endings);
@@ -34,12 +35,18 @@
   const NUM = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
   const GRADE = { '최상': 'g-top', '상': 'g-mid', '하': 'g-low' };
   const endingIds = () => Object.keys(CASE.endings);
+  /* 엔딩이 따르는 경력 규칙(e1~e4). 청탁 전화에서 갈라지는 엔딩은 rule 로 정한다. */
+  const ruleOf = id => (CASE.endings[id] && CASE.endings[id].rule) || id;
 
-  const fresh = () => ({ screen: 'title', caseId: CASE.id, started: false, asked: { pros: [], def: [] }, open: { pros: false, def: false }, verdict: null, hr: null, tab: 'doc' });
+  /* S.end: 재판이 끝난 엔딩(e1~e4, caught, leak). S.verdict: 선고한 주문(감찰로 끝나면 없음).
+     S.call: 청탁 전화. none 아직 안 옴, missed 받지 않음, refused 거절, deal 거래, threat 협박, caught 감찰 */
+  const fresh = () => ({ screen: 'title', caseId: CASE.id, started: false, asked: { pros: [], def: [] }, open: { pros: false, def: false }, verdict: null, end: null, call: 'none', hr: null, tab: 'doc' });
+  const CALL_STATES = ['none', 'missed', 'refused', 'deal', 'threat', 'caught'];
   let S = fresh();
   let typer = null;
   let pick = null;
   let flashNext = false;
+  const over = () => !!S.end;
 
   const title = $('#title');
   const lobby = $('#lobby');
@@ -50,7 +57,8 @@
   const dName = $('#dlg-name');
   const dGuide = $('#dlg-guide');
   const dSet = $('#dlg-set');
-  const DIALOGS = [dIntro, dVerdict, dReset, dEnd, dName, dGuide, dSet];
+  const dCall = $('#dlg-call');
+  const DIALOGS = [dIntro, dVerdict, dReset, dEnd, dName, dGuide, dSet, dCall];
   const show = d => { if (!d.open) d.showModal(); };
   const closeAll = () => DIALOGS.forEach(d => { if (d.open) d.close(); });
 
@@ -118,6 +126,7 @@
     const P = CASE[side], q = P.questions.find(x => x.id === id);
     return `<li class="ex"><p class="ex-q"><span class="who-l">재판장</span>${esc(q.q)}</p>` +
       `<p class="ex-a"><span class="who-l">${esc(P.title)} ${esc(P.name)}</span><span class="ex-t">${esc(q.a)}</span></p>` +
+      (q.extra ? `<p class="ex-x"><b>덤 정보</b><span>${esc(q.extra)}</span></p>` : '') +
       `<p class="ex-ev">${q.ev.map(chip).join('')}</p></li>`;
   }
 
@@ -133,10 +142,10 @@
 
   function renderQs(side) {
     const P = CASE[side], asked = S.asked[side], left = MAX_Q - asked.length;
-    const closed = left <= 0 || !!S.verdict;
-    $(`#${side}-left`).textContent = S.verdict ? '심리 종결' : left > 0 ? `남은 질문 ${left}회` : '질문 기회를 다 썼습니다';
+    const closed = left <= 0 || over();
+    $(`#${side}-left`).textContent = over() ? '심리 종결' : left > 0 ? `남은 질문 ${left}회` : '질문 기회를 다 썼습니다';
     const pip = $(`#pip-${side}`);
-    pip.textContent = S.verdict ? 0 : left;
+    pip.textContent = over() ? 0 : left;
     pip.classList.toggle('zero', closed);
     $(`#${side}-toggle`).setAttribute('aria-expanded', String(S.open[side]));
     const box = $(`#${side}-qs`);
@@ -148,27 +157,29 @@
       return `<button type="button" class="q${done ? ' done' : ''}${!done && closed ? ' locked' : ''}" data-side="${side}" data-q="${esc(q.id)}"${off ? ' disabled' : ''}>` +
         `<span>${esc(q.q)}</span>${tag ? `<em>${tag}</em>` : ''}</button>`;
     }).join('') +
-      `<p class="qs-note">${S.verdict ? '판결이 선고되어 심리가 끝났습니다.' : closed ? '질문 기회를 모두 썼습니다.' : '세 질문 가운데 두 개만 할 수 있습니다.'}</p>`;
+      `<p class="qs-note">${S.verdict ? '판결이 선고되어 심리가 끝났습니다.' : over() ? '재판이 중단되어 심리가 끝났습니다.' : closed ? '질문 기회를 모두 썼습니다.' : '세 질문 가운데 두 개만 할 수 있습니다.'}</p>`;
   }
 
   function ask(side, id) {
     const asked = S.asked[side];
-    if (typer || S.verdict || asked.includes(id) || asked.length >= MAX_Q) return;
+    if (typer || over() || asked.includes(id) || asked.length >= MAX_Q) return;
     asked.push(id);
     const log = $(`#${side}-log`);
     log.insertAdjacentHTML('beforeend', exHTML(side, id));
-    const li = log.lastElementChild, t = $('.ex-t', li), evs = $('.ex-ev', li), full = t.textContent;
+    const li = log.lastElementChild, t = $('.ex-t', li), evs = $('.ex-ev', li), ext = $('.ex-x', li), full = t.textContent;
     let i = 0, timer = 0;
     const end = () => {
       clearInterval(timer);
       typer = null;
       t.textContent = full;
       evs.hidden = false;
+      if (ext) ext.hidden = false;
       li.classList.remove('typing');
-      $('#sr').textContent = `${CASE[side].title}: ${full}`;
+      $('#sr').textContent = `${CASE[side].title}: ${full}` + (ext ? ` 덤 정보: ${$('span', ext).textContent}` : '');
       renderQs('pros');
       renderQs('def');
       li.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+      queueRing();
     };
     typer = { done: end };
     renderQs('pros');
@@ -176,6 +187,7 @@
     if (calm()) { end(); return; }
     t.textContent = '';
     evs.hidden = true;
+    if (ext) ext.hidden = true;
     li.classList.add('typing');
     li.scrollIntoView({ block: 'nearest' });
     timer = setInterval(() => {
@@ -211,16 +223,20 @@
 
   /* ---------- 최종 판결 ---------- */
   function updateFinal() {
-    $('#final-l').textContent = S.verdict ? '판결 결과 보기' : '최종 판결';
+    $('#final-l').textContent = !over() ? '최종 판결' : S.verdict ? '판결 결과 보기' : '결과 보기';
   }
 
   function openVerdict() {
-    if (S.verdict) { showEnding(false); return; }
+    if (over()) { showEnding(false); return; }
     if (typer) typer.done();
+    if (ringDue()) { ring(openVerdict); return; }
     const lp = MAX_Q - S.asked.pros.length, ld = MAX_Q - S.asked.def.length;
     const warn = $('#v-warn');
     warn.hidden = !(lp || ld);
     warn.textContent = `아직 하지 않은 질문이 있습니다. 검사 ${lp}회, 변호인 ${ld}회.`;
+    const cw = $('#v-call'), C = CASE.call, promise = C && C.warn && C.warn[S.call];
+    cw.hidden = !promise;
+    cw.innerHTML = promise ? `<b>${S.call === 'deal' ? '소속사와의 약속' : '소속사의 협박'}</b>${esc(promise)}` : '';
     $('#v-list').innerHTML = '<legend class="sr">선고할 주문</legend>' + CASE.verdicts.map((v, i) =>
       `<label class="opt" for="v-${esc(v.id)}"><input type="radio" name="verdict" id="v-${esc(v.id)}" value="${esc(v.id)}">` +
       `<span class="opt-n" aria-hidden="true">${NUM[i]}</span><span class="opt-b"><b>${esc(v.label)}</b>` +
@@ -244,19 +260,180 @@
     }
   }
 
+  /* 소속사가 원한 판결(강도윤 무죄)인가 */
+  const acquits = id => !!(CASE.call && (CASE.call.acquit || []).includes(id));
+
   function pronounce() {
     if (!pick) return;
-    const v = CASE.verdicts.find(x => x.id === pick);
+    const v = CASE.verdicts.find(x => x.id === pick), C = CASE.call;
+    let end = v.ending, opts = null;
+    if (C && (S.call === 'deal' || S.call === 'threat')) {
+      if (!acquits(v.id)) end = 'leak';                       // 약속을 어기면 소속사가 녹음을 언론에 넘긴다
+      else if (S.call === 'deal') opts = { extra: { label: '소속사에서 받은 돈', amount: C.amount } };
+    }
     S.verdict = pick;
-    S.hr = CAREER.apply(CASE.id, v.ending);
+    S.end = end;
+    S.hr = CAREER.apply(CASE.id, ruleOf(end), opts);
     flashNext = true;
     dVerdict.close();
+    afterTrial();
+    const E = CASE.endings[end];
+    strike(() => newsFlash(E.news, () => { SOUND.sting(ruleOf(end), calm() ? 0.5 : 0.15); showEnding(true); }));
+  }
+
+  /* ---------- 청탁 전화 ----------
+     질문 답변을 call.after 번 들으면 잠시 뒤 휴대전화가 울린다. 그 전에 ‘최종 판결’을 누르면 선고 전에 울린다.
+     ring 울림(받기·거절) → offer 청탁(승낙·거절) → result 통화 결과. 승낙하면 odds 에 따라 감찰·거래·협박으로 갈린다. */
+  let ringTimer = 0, ringLoop = 0, afterCall = null, callStage = '';
+  const ringDue = () => !!CASE.call && S.call === 'none' && !over() && S.screen === 'court';
+
+  function queueRing() {
+    clearTimeout(ringTimer);
+    if (!ringDue() || S.asked.pros.length + S.asked.def.length < (CASE.call.after || 0)) return;
+    const tryRing = () => {
+      if (!ringDue()) return;
+      if (typer || $('dialog[open]') || !$('#gavel').hidden) { ringTimer = setTimeout(tryRing, 1500); return; }
+      ring(null);
+    };
+    ringTimer = setTimeout(tryRing, calm() ? 700 : 1800);
+  }
+
+  function ring(next) {
+    clearTimeout(ringTimer);
+    if (!ringDue()) { if (next) next(); return; }
+    afterCall = typeof next === 'function' ? next : null;
+    callView('ring');
+    show(dCall);
+    $('#sr').textContent = `전화가 왔습니다. ${CASE.call.caller}.`;
+    clearInterval(ringLoop);
+    let n = 0;
+    SOUND.sting('ring', 0.05);
+    ringLoop = setInterval(() => {
+      if (callStage !== 'ring' || !dCall.open || ++n >= 6) { clearInterval(ringLoop); return; }
+      SOUND.sting('ring', 0.05);
+    }, 2600);
+  }
+
+  /* 통화 화면을 단계에 맞게 그린다. kind: refuse, deal, threat, caught */
+  function callView(stage, kind) {
+    const C = CASE.call, caught = kind === 'caught';
+    callStage = stage;
+    dCall.dataset.stage = stage;
+    dCall.dataset.kind = kind || '';
+    $('#call-k').textContent = stage === 'ring' ? '전화가 왔습니다' : stage === 'offer' ? '통화 중' : caught ? '다시 전화가 왔습니다' : '통화가 끝났습니다';
+    $('#call-h').textContent = stage === 'ring' ? C.caller : caught ? '법원 감찰부' : C.who;
+    $('#call-sub').textContent = stage === 'ring' ? '재판 도중에 휴대전화가 울립니다.' : stage === 'offer' ? C.sub || '' : '';
+    $('#call-sub').hidden = !$('#call-sub').textContent;
+    const line = $('#call-line');
+    line.hidden = stage === 'ring';
+    line.textContent = stage === 'offer' ? C.offer : stage === 'result' ? C.replies[kind] || '' : '';
+    const w = $('#call-warn'), warn = stage === 'result' && C.warn ? C.warn[kind] : '';
+    w.hidden = !warn;
+    w.textContent = warn || '';
+    const no = $('#call-no'), yes = $('#call-yes');
+    no.hidden = stage === 'result';
+    $('#call-no-t').textContent = '거절';
+    $('#call-yes-t').textContent = stage === 'ring' ? '받기' : stage === 'offer' ? '승낙' : caught ? '감찰부로 가기' : afterCall ? '판결 선고하러 가기' : '재판으로 돌아가기';
+    (stage === 'result' ? yes : no).focus();
+  }
+
+  function acceptCall() {
+    const o = CASE.call.odds || {}, r = Math.random(), a = o.caught || 0, b = a + (o.deal || 0);
+    const kind = r < a ? 'caught' : r < b ? 'deal' : 'threat';
+    S.call = kind;
+    if (kind === 'caught') {
+      /* 감찰에 걸리면 그 자리에서 재판이 끝난다: 결과를 먼저 반영해 두고, 통화 화면을 닫으면 속보와 엔딩으로 */
+      S.end = 'caught';
+      S.hr = CAREER.apply(CASE.id, ruleOf('caught'));
+      flashNext = true;
+      afterTrial();
+      SOUND.sting('ring', 0.05);
+    }
+    renderCallTag();
+    callView('result', kind);
+    $('#sr').textContent = $('#call-line').textContent;
+  }
+
+  /* 통화를 마친다. 감찰이면 속보와 엔딩, 아니면 미뤄 둔 일(판결 선고 창 열기)을 잇는다 */
+  function endCall() {
+    const next = afterCall;
+    callStage = '';
+    afterCall = null;
+    clearInterval(ringLoop);
+    if (dCall.open) dCall.close();
+    if (S.end === 'caught') {
+      newsFlash(CASE.endings.caught.news, () => { SOUND.sting(ruleOf('caught'), calm() ? 0.5 : 0.15); showEnding(true); });
+      return;
+    }
+    if (next && !over()) next();
+  }
+
+  /* 거절 버튼과 Esc: 울릴 때는 받지 않기, 청탁에는 거절, 결과 화면에서는 계속 */
+  function callNo() {
+    if (callStage === 'ring') { S.call = 'missed'; endCall(); }
+    else if (callStage === 'offer') { S.call = 'refused'; callView('result', 'refuse'); $('#sr').textContent = $('#call-line').textContent; }
+    else if (callStage === 'result') endCall();
+  }
+  function callYes() {
+    if (callStage === 'ring') { clearInterval(ringLoop); callView('offer'); $('#sr').textContent = CASE.call.offer; }
+    else if (callStage === 'offer') acceptCall();
+    else if (callStage === 'result') endCall();
+  }
+
+  /* 소속사와 약속했거나 협박을 받았으면 위쪽 막대에 표시해 둔다 */
+  function renderCallTag() {
+    const t = $('#bar-call'), C = CASE.call, k = C && !over() && (S.call === 'deal' || S.call === 'threat') ? S.call : '';
+    t.hidden = !k;
+    t.textContent = k === 'deal' ? '소속사와의 약속' : k === 'threat' ? '소속사의 협박' : '';
+    t.title = k && C.warn ? C.warn[k] : '';
+  }
+
+  /* 재판이 끝난 뒤 화면을 정리한다 */
+  function afterTrial() {
+    clearTimeout(ringTimer);
+    renderCallTag();
     updateFinal();
     renderQs('pros');
     renderQs('def');
     renderProfile(true);
     SOUND.mode('none');
-    strike(() => { SOUND.sting(v.ending, calm() ? 0.5 : 0.15); showEnding(true); });
+  }
+
+  /* 감찰에 걸려 선고하지 못하고 재판이 끝난다 */
+  function endByCall() {
+    S.end = 'caught';
+    S.hr = CAREER.apply(CASE.id, ruleOf('caught'));
+    flashNext = true;
+    afterTrial();
+    newsFlash(CASE.endings.caught.news, () => { SOUND.sting(ruleOf('caught'), calm() ? 0.5 : 0.15); showEnding(true); });
+  }
+
+  /* 속보: 엔딩 전에 신문 기사가 화면에 뜬다. 누르거나 키를 누르면 넘어간다. */
+  function newsFlash(N, next) {
+    const box = $('#newsflash');
+    if (!N || calm()) { next(); return; }
+    $('#nf-k').textContent = N.outlet;
+    $('#nf-h').textContent = N.headline;
+    $('#nf-s').textContent = N.sub || '';
+    $('#sr').textContent = `속보. ${N.outlet}. ${N.headline}`;
+    box.hidden = false;
+    box.classList.remove('go');
+    void box.offsetWidth;
+    box.classList.add('go');
+    let done = false, t = 0;
+    const go = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      box.removeEventListener('click', go);
+      window.removeEventListener('keydown', go, true);
+      box.hidden = true;
+      box.classList.remove('go');
+      next();
+    };
+    t = setTimeout(go, 3400);
+    box.addEventListener('click', go);
+    window.addEventListener('keydown', go, true);
   }
 
   function strike(next) {
@@ -281,8 +458,10 @@
         if (did && q.kind !== 'key') trap++;
         return `<li class="${did ? 'did' : 'skip'}"><p class="rq-tags">` +
           `<span class="tagk ${q.kind === 'key' ? 'key' : 'trap'}">${q.kind === 'key' ? '핵심 단서' : '혼란 유도'}</span>` +
+          (q.extra ? '<span class="tagk extra">덤 정보</span>' : '') +
           `<span class="tagd">${did ? '질문함' : '묻지 않음'}</span></p>` +
-          `<p class="rq-q">${esc(q.q)}</p><p class="rq-w">${esc(q.why)}</p></li>`;
+          `<p class="rq-q">${esc(q.q)}</p><p class="rq-w">${esc(q.why)}</p>` +
+          (q.extra ? `<p class="rq-x"><b>덤 정보</b>${esc(q.extra)}</p>` : '') + '</li>';
       }).join('')}</ul></div>`;
     };
     const html = block('pros') + block('def');
@@ -302,24 +481,23 @@
   function progressLine() {
     const pr = CAREER.progress(), up = upName();
     let s = `${pr.post.short} 재판 ${pr.done}/${pr.total} 완료.`;
-    if (pr.complete) s += up ? ` 재판을 하나 더 끝내면 ${ro(up)} 올라갑니다.` : '';
+    if (pr.complete) s += !up ? '' : pr.hold ? ` 승진대상자에서 제외되어 있어 재판을 두 개 더 끝내야 ${ro(up)} 올라갑니다.` : ` 재판을 하나 더 끝내면 ${ro(up)} 올라갑니다.`;
     else if (pr.next && pr.next.case) s += ` 다음 재판: ${pr.next.case.title}.`;
     else if (pr.next) s += ' 다음 재판은 준비 중입니다.';
     return s;
   }
 
   /* 인사 발령 카드 */
-  const SEAL_MOVE = { promote: '승진', transfer: '발령', demote: '강등' };
-  const SEAL_END = { e1: '표창', e2: '유임', e3: '감봉', e4: '탄핵' };
+  const SEAL_MOVE = { promote: '승진', transfer: '발령', demote: '강등', down: '좌천', hold: '중징계' };
+  const SEAL_END = { e1: '표창', e2: '유임', e3: '감봉', e4: '중징계' };
   function hrNote(h) {
-    const f = h.from, t = h.to;
+    const f = h.from, t = h.to, back = () => CAREER.progress().complete;
     if (h.move === 'promote') return `${f.unit}의 재판을 모두 끝내고 ${ro(t.unit)} 승진했습니다. 로비에서 ${t.short} 시절의 재판이 열렸습니다.`;
     if (h.move === 'transfer') return `${f.unit}의 재판을 모두 끝내고 ${ro(t.court)} 발령되었습니다. 그곳의 ${t.unit}에서 다시 시작합니다.`;
-    if (h.move === 'demote') {
-      const pr = CAREER.progress();
-      return `탄핵으로 ${f.unit}에서 ${ro(t.unit)} 내려갔습니다. ` + (pr.complete ? `이곳에서 재판을 하나 더 끝내면 다시 ${ro(f.unit)} 올라갑니다.` : '이곳의 남은 재판을 끝내면 다시 올라갑니다.');
-    }
-    if (h.note === 'floor') return `탄핵을 받았지만 ${t.unit}보다 아래 재판부는 없어 자리를 지킵니다. ${CAREER.progress().complete ? '탄핵을 받은 판결로는 승진하지 않습니다. ' : ''}${progressLine()}`;
+    if (h.move === 'demote') return `중징계로 ${f.unit}에서 ${ro(t.unit)} 강등되었습니다. ` + (back() ? `이곳에서 재판을 하나 더 끝내면 다시 ${ro(f.unit)} 올라갑니다.` : '이곳의 남은 재판을 끝내면 다시 올라갑니다.');
+    if (h.move === 'down') return `중징계로 한 단계 아래 법원인 ${t.court} ${ro(t.unit)} 좌천되었습니다. ` + (back() ? `이곳에서 재판을 하나 더 끝내면 다시 ${ro(f.court)} 올라갑니다.` : '이곳의 남은 재판을 끝내면 다시 올라갑니다.');
+    if (h.move === 'hold') return `중징계를 받았지만 ${f.court} ${f.unit}보다 아래 자리는 없어, 내려가는 대신 승진대상자에서 제외되었습니다. ${progressLine()}`;
+    if (h.note === 'held') return `승진대상자에서 제외되어 이번 승진 심사에서 빠졌습니다. 이제 다시 승진대상자입니다. ${progressLine()}`;
     if (h.note === 'top') return '더 오를 자리가 없습니다. 지금 자리에서 재판을 이어 갑니다.';
     if (!h.inNow) return `지난 재판을 다시 했습니다. 재판 순서는 그대로입니다. ${progressLine()}`;
     return (h.replay ? '이미 끝낸 재판을 다시 했습니다. ' : '') + progressLine();
@@ -334,12 +512,14 @@
     $('#hr-date').textContent = h.date;
     $('#hr-seal').textContent = SEAL_MOVE[h.move] || SEAL_END[h.ending] || '';
     $('.hr-card').classList.toggle('same', same);
-    $('#hr-from').innerHTML = post(same ? '지금 자리' : '이전 자리', h.from);
-    $('#hr-to').innerHTML = same ? '' : post('새 자리', h.to);
+    const hold = h.move === 'hold';
+    $('#hr-from').innerHTML = post(same || hold ? '지금 자리' : '이전 자리', h.from);
+    $('#hr-to').innerHTML = same ? '' : hold ? '<span>인사 조치</span><b>승진대상자 제외</b>다음 승진 심사 한 번에서 빠집니다' : post('새 자리', h.to);
     $('#hr-note').textContent = hrNote(h);
     const fame = CAREER.fameLabel(h.fame), fame0 = h.fame0 ? CAREER.fameLabel(h.fame0) : '';
     const rows = [['이번 달 봉급', h.paid ? `+${won(h.paid)}` : '지급되지 않음', h.paid ? 'plus' : 'minus']];
     if (h.bonus) rows.push([h.bonusLabel, `+${won(h.bonus)}`, 'plus']);
+    if (h.extra) rows.push([h.extraLabel, `+${won(h.extra)}`, 'dirty']);
     if (h.cost) rows.push([h.costLabel, `−${won(h.cost)}`, 'minus']);
     rows.push(['재산', `${won(h.assets0)} → ${won(h.assets)}`, '']);
     rows.push(['명성', fame0 && fame0 !== fame ? `${fame0} → ${fame}` : fame, 'f-' + (h.fame || 'none')]);
@@ -366,49 +546,66 @@
     $('.civic', box).hidden = !c.body;
   }
 
+  /* 청탁 전화에 어떻게 응했는지 이야기 끝에 한 줄 덧붙인다 */
+  function callStory() {
+    const C = CASE.call;
+    if (!C || !C.story || S.end === 'caught' || S.end === 'leak') return [];
+    if (S.call === 'missed' || S.call === 'refused') return [C.story[S.call]];
+    if (S.call === 'deal' && acquits(S.verdict)) return [C.story.paid];
+    if (S.call === 'threat' && acquits(S.verdict)) return [C.story.complied];
+    return [];
+  }
+
   function showEnding(first) {
-    const v = CASE.verdicts.find(x => x.id === S.verdict);
-    if (!v) return;
-    const E = CASE.endings[v.ending], R = CAREER.RULES[v.ending], ids = endingIds();
-    if (first) markSeen(v.ending);
+    const id = S.end, E = CASE.endings[id];
+    if (!E) return;
+    const v = CASE.verdicts.find(x => x.id === S.verdict) || null, R = CAREER.RULES[ruleOf(id)], ids = endingIds();
+    if (first) markSeen(id);
     const got = new Set(seen());
-    got.add(v.ending);
+    got.add(id);
 
     $('#end-seal').textContent = E.seal;
-    $('#end-k').textContent = `엔딩 ${ids.indexOf(v.ending) + 1}, ${E.grade}${R ? ` · ${R.clear}` : ''}`;
+    $('#end-k').textContent = `엔딩 ${ids.indexOf(id) + 1}, ${E.grade}${R ? ` · ${R.clear}` : ''}`;
     $('#end-h').textContent = E.title;
-    $('#clip-d').textContent = CASE.clipDate;
-    $('#clip-h').textContent = v.headline;
-    $('#clip-s').textContent = v.sub;
-    $('#end-story').innerHTML = E.story.map(p => `<p>${esc(p)}</p>`).join('');
+    const N = E.news;
+    $('#clip-d').textContent = N ? `${N.outlet} · ${CASE.clipDate}` : CASE.clipDate;
+    $('#clip-h').textContent = N ? N.headline : v ? v.headline : '';
+    $('#clip-s').textContent = N ? N.sub || '' : v ? v.sub : '';
+    $('#clip-b').textContent = N ? N.body || '' : '';
+    $('#clip-b').hidden = !(N && N.body);
+    $('.clip').classList.toggle('scoop', !!N);
+    $('#end-story').innerHTML = E.story.concat(callStory()).map(p => `<p>${esc(p)}</p>`).join('');
     renderPraise(E);
     renderHR();
-    $('#end-order').innerHTML = `<p class="ord-l">${NUM[CASE.verdicts.indexOf(v)]} ${esc(v.label)}</p>` +
-      `<ul class="ord">${v.lines.map(([w, x]) => `<li><span>${esc(w)}</span>${esc(x)}</li>`).join('')}</ul>`;
-    $('#end-review').textContent = v.review;
+    $('#end-order').innerHTML = v
+      ? `<p class="ord-l">${NUM[CASE.verdicts.indexOf(v)]} ${esc(v.label)}</p>` +
+        `<ul class="ord">${v.lines.map(([w, x]) => `<li><span>${esc(w)}</span>${esc(x)}</li>`).join('')}</ul>`
+      : '<p class="ord-l">선고하지 못했습니다</p>';
+    $('#end-review').textContent = v ? v.review : '감찰이 시작되면서 사건은 다른 재판부로 재배당되었습니다. 기록을 다시 읽고 처음부터 재판할 수 있습니다.';
     $('#end-qs').innerHTML = reviewQs();
-    $('#end-actual').innerHTML = CASE.actual.map(([t, x]) => `<li><time>${esc(t)}</time><p>${esc(x)}</p></li>`).join('');
+    $('#end-actual-h').textContent = CASE.actualTitle || '실제 사건의 판결';
+    $('#end-actual').classList.toggle('terms', !!CASE.actualTitle);
+    $('#end-actual').innerHTML = (CASE.actual || []).map(([t, x]) => `<li>${CASE.actualTitle ? `<b class="tk">${esc(t)}</b>` : `<time>${esc(t)}</time>`}<p>${esc(x)}</p></li>`).join('');
     $('#end-think').innerHTML = CASE.think.map(x => `<li>${esc(x)}</li>`).join('');
-    $('#end-count').textContent = `${ids.filter(id => got.has(id)).length}/${ids.length}`;
-    $('#end-slots').innerHTML = ids.map((id, i) => got.has(id)
-      ? `<li class="got${id === v.ending ? ' now' : ''}"><b>${esc(CASE.endings[id].seal)}</b><span>엔딩 ${i + 1}</span></li>`
+    $('#end-count').textContent = `${ids.filter(x => got.has(x)).length}/${ids.length}`;
+    $('#end-slots').innerHTML = ids.map((x, i) => got.has(x)
+      ? `<li class="got${x === id ? ' now' : ''}"><b>${esc(CASE.endings[x].seal)}</b><span>엔딩 ${i + 1}</span></li>`
       : `<li><b>?</b><span>엔딩 ${i + 1}</span></li>`
     ).join('');
     show(dEnd);
     dEnd.scrollTop = 0;
   }
 
-  /* ---------- 판사 정보: 명패, 봉급, 재산, 명성 ---------- */
+  /* ---------- 판사 정보: 명패, 소속, 승진, 봉급, 재산, 명성 ---------- */
   function renderProfile(flash) {
     const P = CAREER.profile(), p = CAREER.post();
     $('#t-post').textContent = p.title;
-    $('#l-post').textContent = p.title;
     [$('#t-name'), $('#l-name')].forEach(nm => {
       nm.textContent = P.name || '이름을 정해 주세요';
       nm.classList.toggle('empty', !P.name);
     });
     $('#t-court').textContent = p.court;
-    $('#l-court').textContent = p.court;
+    renderBelong(P);
     $('#l-fame').className = 'fame f-' + (P.fame || 'none');
     $('#l-fame-v').textContent = CAREER.fameLabel(P.fame);
     const pay = `월 ${CAREER.won(p.pay)}`, assets = CAREER.won(P.assets);
@@ -417,6 +614,26 @@
       if (flash && el.textContent !== txt) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }
       el.textContent = txt;
     });
+  }
+
+  /* 로비의 소속 카드: 법원과 재판부를 크게, 그 아래 다음 승진과 승진 사다리 */
+  function renderBelong(P) {
+    const o = CAREER.outlook(), won = CAREER.won, now = o.now;
+    $('#l-court').textContent = now.court;
+    $('#l-div').textContent = now.short;
+    $('#l-rank').textContent = now.rank;
+    $('#l-hold').hidden = !o.hold;
+    $('#l-up-k').textContent = o.kind === 'transfer' ? '다음 발령' : o.kind === 'top' ? '최고 자리' : '다음 승진';
+    $('#l-up-to').textContent = o.kind === 'transfer' ? `${o.up.court} ${o.up.short}` : o.up ? o.up.short : '더 오를 자리가 없습니다';
+    $('#l-up-pay').hidden = !(o.up && o.raise > 0);
+    $('#l-up-pay').textContent = o.up && o.raise > 0 ? `봉급 월 +${won(o.raise)}` : '';
+    $('#l-ladder').innerHTML = o.ladder.map(x =>
+      `<li class="lad-${x.state}"${x.state === 'now' ? ' aria-current="step"' : ''}><b>${esc(x.label)}</b><span>${esc(won(x.pay))}</span>` +
+      `${x.state === 'now' ? '<em>지금</em>' : x.state === 'court' ? '<em>발령</em>' : ''}</li>`).join('');
+    const n = $('#l-up-n');
+    n.hidden = !o.up;
+    n.innerHTML = o.up ? `${o.kind === 'transfer' ? '발령' : '승진'}까지 남은 재판 <b>${o.left}</b>개` +
+      (o.hold ? '<span>승진대상자 제외로 한 번 더</span>' : '') : '';
   }
 
   function stampPlate() {
@@ -440,7 +657,7 @@
     if (s.status === 'soon') {
       return `<li class="d soon${pop}">${no}<span class="d-main"><b class="d-t">새 재판 준비 중</b><span class="d-s">추후 공개됩니다</span></span></li>`;
     }
-    const c = s.case, live = S.caseId === c.id && S.started && !S.verdict;
+    const c = s.case, live = S.caseId === c.id && S.started && !over();
     const g = s.rec ? CAREER.RULES[s.rec.last] : null;
     const st = live ? '<em class="st live">재판 중</em>' : g ? `<em class="st ${g.grade}">${esc(g.clear)}</em>` : '<em class="st new">새 사건</em>';
     const go = live ? '이어서 하기' : s.rec ? '다시 재판' : '재판 시작';
@@ -463,9 +680,11 @@
 
   function renderLobby() {
     const B = CAREER.board(), now = B.find(b => b.state === 'now'), nxt = CAREER.nextCourt(), up = upName();
-    $('#l-next').textContent = nxt ? `다음 발령지: ${nxt.name}` : '이미 가장 높은 법원에 있습니다.';
+    $('#l-next').textContent = nxt ? `형사1부를 끝내면 ${ro(nxt.name)} 발령됩니다.` : '이미 가장 높은 법원에 있습니다.';
     let msg = '';
-    if (now.complete && up) msg = `${now.post.short} 재판을 모두 끝냈습니다. 재판을 하나 더 끝내면 ${ro(up)} 올라갑니다.`;
+    if (now.complete && up) msg = CAREER.profile().hold
+      ? `${now.post.short} 재판을 모두 끝냈지만 승진대상자에서 제외되어 있습니다. 재판을 두 개 더 끝내면 ${ro(up)} 올라갑니다.`
+      : `${now.post.short} 재판을 모두 끝냈습니다. 재판을 하나 더 끝내면 ${ro(up)} 올라갑니다.`;
     else if (!now.slots.some(s => s.case)) msg = `${now.post.court} ${now.post.short}의 재판은 준비 중입니다.`;
     $('#l-msg').textContent = msg;
     const fx = flashNext && S.hr && !calm() ? S.hr : null;
@@ -526,6 +745,7 @@
     fadeOut(lobby);
     SOUND.mode('court');
     syncSound();
+    queueRing();
   }
 
   function renderCase() {
@@ -534,6 +754,7 @@
     renderSide('def');
     setTab(S.tab);
     updateFinal();
+    renderCallTag();
     ['#pane-pros', '#pane-doc', '#pane-def'].forEach(s => { $(s).scrollTop = 0; });
   }
 
@@ -541,9 +762,10 @@
   function openCase(id) {
     const c = CASES.find(x => x.id === id);
     if (!c) return;
-    const resume = S.caseId === id && S.started && !S.verdict;
+    const resume = S.caseId === id && S.started && !over();
     if (!resume) {
       if (typer) typer.done();
+      clearTimeout(ringTimer);
       CASE = c;
       S = Object.assign(fresh(), { screen: S.screen, caseId: id });
       pick = null;
@@ -658,11 +880,13 @@
     show(dIntro);
   }
 
-  /* 같은 사건을 처음부터 다시 한다 */
+  /* 같은 사건을 처음부터 다시 한다. 선고 전에 받은 전화(약속·협박 포함)는 지워지지 않고, 선고한 뒤 다시 하면 새 재판이다. */
   function reset() {
     if (typer) typer.done();
+    clearTimeout(ringTimer);
     [dVerdict, dReset, dEnd].forEach(d => { if (d.open) d.close(); });
-    S = Object.assign(fresh(), { screen: 'court', caseId: CASE.id });
+    const call = over() ? 'none' : S.call;
+    S = Object.assign(fresh(), { screen: 'court', caseId: CASE.id, call });
     pick = null;
     renderCase();
     renderProfile();
@@ -683,9 +907,13 @@
       asked: { pros: keep('pros'), def: keep('def') },
       open: { pros: !!(d.open && d.open.pros), def: !!(d.open && d.open.def) },
       verdict: CASE.verdicts.some(v => v.id === d.verdict) ? d.verdict : null,
+      call: CASE.call && CALL_STATES.includes(d.call) ? d.call : 'none',
       tab: ['pros', 'doc', 'def'].includes(d.tab) ? d.tab : 'doc'
     });
-    S.hr = S.verdict && d.hr && typeof d.hr === 'object' && d.hr.from && d.hr.to ? d.hr : null;
+    /* 엔딩: 선고했으면 저장된 엔딩(없으면 주문의 엔딩), 선고 없이 끝났으면 감찰뿐이다 */
+    if (S.verdict) S.end = d.end && CASE.endings[d.end] ? d.end : CASE.verdicts.find(v => v.id === S.verdict).ending;
+    else if (S.call === 'caught' && CASE.endings.caught) S.end = 'caught';
+    S.hr = over() && d.hr && typeof d.hr === 'object' && d.hr.from && d.hr.to ? d.hr : null;
     renderCase();
     renderProfile();
     syncSound();
@@ -703,6 +931,7 @@
       setScreen('court');
       SOUND.mode('court');
       if (!S.started) showIntro();
+      queueRing();
     }
   }
 
@@ -721,7 +950,12 @@
 
   $('#btn-final').addEventListener('click', openVerdict);
   $('#btn-help').addEventListener('click', showIntro);
-  $('#btn-reset').addEventListener('click', () => show(dReset));
+  $('#btn-reset').addEventListener('click', () => {
+    const k = !over() && (S.call === 'deal' || S.call === 'threat') ? S.call : '';
+    $('#reset-call').hidden = !k;
+    $('#reset-call').textContent = k ? `${k === 'deal' ? '소속사와의 약속' : '소속사의 협박'}은 처음부터 다시 해도 지워지지 않습니다.` : '';
+    show(dReset);
+  });
   $('#btn-lobby').addEventListener('click', showLobby);
   $$('.snd').forEach(b => b.addEventListener('click', toggleSound));
   $('#reset-go').addEventListener('click', reset);
@@ -736,6 +970,19 @@
   $('#v-next').addEventListener('click', () => { if (pick) stage('confirm'); });
   $('#v-back').addEventListener('click', () => stage('choose'));
   $('#v-go').addEventListener('click', pronounce);
+  $('#call-no').addEventListener('click', callNo);
+  $('#call-yes').addEventListener('click', callYes);
+  dCall.addEventListener('cancel', e => { e.preventDefault(); callNo(); });
+  /* 다른 길로 통화 화면이 닫히면(화면 이동 등) 안전한 쪽으로 정리한다 */
+  dCall.addEventListener('close', () => {
+    clearInterval(ringLoop);
+    if (!callStage) return;
+    if (callStage === 'ring') S.call = 'missed';
+    else if (callStage === 'offer') S.call = 'refused';
+    callStage = '';
+    afterCall = null;
+    if (S.end === 'caught' && S.screen === 'court') endCall();
+  });
   $('#end-close').addEventListener('click', () => dEnd.close());
   $('#end-lobby').addEventListener('click', showLobby);
   $('#end-again').addEventListener('click', reset);

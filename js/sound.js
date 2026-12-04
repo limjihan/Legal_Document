@@ -273,6 +273,19 @@ window.LD_SOUND = (() => {
       pad(c, g.sting, [38, 39, 45], t, 3.6, { cutoff: 520, level: 0.07, attack: 0.9, release: 2.6, detune: 14 });
       pad(c, g.sting, [62, 63], t + 0.8, 2.8, { cutoff: 1400, level: 0.02, attack: 1.4, release: 2 });
       thump(c, g.sting, t + 3.2, 0.6);
+    },
+    /* 휴대전화 벨소리: 두 음을 빠르게 번갈아 두 번 울린다 */
+    ring(c, g, t) {
+      [0, 0.9].forEach(b => {
+        for (let i = 0; i < 10; i++) {
+          const at = t + b + i * 0.055, o = c.createOscillator();
+          o.type = 'triangle';
+          o.frequency.value = mtof(i % 2 ? 83 : 79);
+          o.connect(amp(c, g.sting, at, 0.004, 0.045, 0.025, 0.04));
+          o.start(at);
+          o.stop(at + 0.12);
+        }
+      });
     }
   };
 
@@ -394,7 +407,7 @@ window.LD_SOUND = (() => {
   }
 
   /* 시험·미리듣기용: 화면에 소리를 내지 않고 몇 초 분량을 만들어 AudioBuffer로 돌려준다.
-     what: 'title' | 'court' | 'gavel' | 'e1'~'e4' */
+     what: 'title' | 'court' | 'gavel' | 'e1'~'e4' | 'ring' */
   function render(sec, what, rate) {
     if (!OAC) return Promise.reject(new Error('OfflineAudioContext를 쓸 수 없습니다.'));
     const len = Math.ceil((sec || 27) * (rate || 22050));

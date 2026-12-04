@@ -100,26 +100,32 @@
 
   <div class="l-grid">
     <h2 class="sr" id="l-h">로비: 재판 고르기</h2>
-    <div class="l-note">
-      <p class="l-rule">형사 1부를 끝내면 상위 법원으로 발령됩니다.</p>
-      <p class="l-next" id="l-next"></p>
-    </div>
 
-    <section class="l-id" aria-label="내 판사 정보">
-      <div class="l-plate">
-        <p class="l-post" id="l-post">형사재판3부 부장판사</p>
-        <p class="l-name" id="l-name">이름 없음</p>
+    <section class="l-id" aria-label="내 소속과 승진">
+      <div class="l-belong">
+        <p class="l-k">소속</p>
         <p class="l-court" id="l-court">서울북부지방법원</p>
+        <p class="l-div" id="l-div">형사3부</p>
+        <p class="l-who"><span id="l-rank">부장판사</span> <b class="l-name" id="l-name">이름 없음</b></p>
+        <p class="l-hold" id="l-hold" hidden><b>승진대상자 제외</b>중징계로 다음 승진 심사 한 번에서 빠집니다</p>
       </div>
+      <div class="l-up">
+        <p class="l-up-h"><span class="l-up-k" id="l-up-k">다음 승진</span><b class="l-up-to" id="l-up-to">형사2부</b><em class="l-up-pay" id="l-up-pay">봉급 월 +30만원</em></p>
+        <ol class="l-ladder" id="l-ladder" aria-label="승진 단계"></ol>
+        <p class="l-up-n" id="l-up-n"></p>
+        <p class="l-next" id="l-next"></p>
+      </div>
+      <div class="l-me">
       <div class="fame f-none" id="l-fame">
         <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><circle cx="16" cy="10" r="4.6"/><path d="M7.6 27c0-5.2 3.7-9 8.4-9s8.4 3.8 8.4 9z"/><g opacity=".55"><circle cx="6.6" cy="13.4" r="3.3"/><path d="M1 27c0-4.2 2.5-7 5.6-7 1.3 0 2.4.4 3.3 1-1.8 1.7-2.9 3.7-3 6z"/><circle cx="25.4" cy="13.4" r="3.3"/><path d="M31 27c0-4.2-2.5-7-5.6-7-1.3 0-2.4.4-3.3 1 1.8 1.7 2.9 3.7 3 6z"/></g></g></svg>
-        <p class="fame-k">명성 <span>가장 최근 판결에 대한 국민의 평가</span></p>
+        <p class="fame-k">명성 <span>가장 최근 판결에 대한 평가</span></p>
         <p class="fame-v" id="l-fame-v">아직 알려지지 않음</p>
       </div>
       <dl class="hud" aria-label="봉급과 재산">
         <div class="hud-i"><dt><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="1.9" fill="currentColor"/></svg>봉급</dt><dd id="l-pay">월 840만원</dd></div>
         <div class="hud-i"><dt><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><ellipse cx="8" cy="4.5" rx="5" ry="2"/><path d="M3 4.5v3.5c0 1.1 2.2 2 5 2s5-.9 5-2V4.5M3 8v3.5c0 1.1 2.2 2 5 2s5-.9 5-2V8"/></g></svg>재산</dt><dd id="l-assets">1억원</dd></div>
       </dl>
+      </div>
     </section>
 
     <nav class="l-tabs" aria-label="재판 종류">
@@ -139,6 +145,7 @@
       <b>로비</b>
     </button>
     <span id="bar-case">제1화 보라매병원 사건</span>
+    <em class="call-tag" id="bar-call" hidden></em>
   </div>
   <dl class="hud bar-hud" aria-label="봉급과 재산">
     <div class="hud-i"><dt>봉급</dt><dd id="bar-pay">월 840만원</dd></div>
@@ -286,7 +293,7 @@
     <p class="intro-role" id="intro-role">당신은 이 사건의 재판장입니다.</p>
     <ol class="rules">
       <li>가운데 공판기록에서 사건의 개요, 당사자 관계, 증거의 여부와 상태(최상·상·하)를 확인하세요.</li>
-      <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 그중 하나는 판단을 흐리는 질문입니다.</li>
+      <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 그중 하나는 판단을 흐리는 질문입니다. 어떤 답변에는 질문하지 않은 덤 정보가 붙어 있습니다.</li>
       <li>준비가 되면 오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고하세요. 판결 결과는 재산과 명성, 인사에 반영되고, 재판을 끝내면 로비에서 다음 재판이 열립니다.</li>
     </ol>
     <p class="dlg-note" id="intro-note"></p>
@@ -299,6 +306,7 @@
     <h2 id="v-h">판결 선고</h2>
     <p class="sub">다섯 가지 주문 가운데 하나를 고르세요.</p>
     <p class="v-warn" id="v-warn" hidden></p>
+    <p class="v-call" id="v-call" hidden></p>
     <fieldset class="opts" id="v-list"></fieldset>
     <div class="v-foot" id="v-choose">
       <button class="plain" value="cancel">닫기</button>
@@ -316,6 +324,7 @@
   <form method="dialog" class="dlg">
     <h2 id="reset-h">처음부터 다시 할까요?</h2>
     <p class="sub">지금까지 한 질문이 지워지고 이 재판을 처음부터 다시 합니다. 이미 선고한 판결의 결과(재산·명성·인사)와 모은 엔딩은 그대로 남습니다.</p>
+    <p class="v-call" id="reset-call" hidden></p>
     <div class="dlg-foot">
       <button class="plain" value="cancel">취소</button>
       <button type="button" class="primary" id="reset-go">다시 시작</button>
@@ -345,6 +354,33 @@
   <p class="bang"><span>탕</span><span>탕</span><span>탕</span></p>
 </div>
 
+<dialog id="dlg-call" class="call" aria-labelledby="call-h" aria-describedby="call-k call-sub call-line call-warn">
+  <div class="phone">
+    <p class="call-k" id="call-k">전화가 왔습니다</p>
+    <div class="call-av" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><g fill="currentColor"><circle cx="32" cy="23" r="11.5"/><path d="M11 57c1.6-12.2 10-19.5 21-19.5S51.4 44.8 53 57z"/></g></svg>
+    </div>
+    <h2 id="call-h">발신번호 표시 제한</h2>
+    <p class="call-sub" id="call-sub">재판 도중에 휴대전화가 울립니다.</p>
+    <p class="call-line" id="call-line" hidden></p>
+    <p class="call-warn" id="call-warn" hidden></p>
+    <div class="call-btns">
+      <button type="button" class="call-b no" id="call-no"><span class="call-i" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7.2 3.4 9.4 6.6a1.3 1.3 0 0 1-.2 1.7L7.6 9.7a13 13 0 0 0 6.7 6.7l1.4-1.6a1.3 1.3 0 0 1 1.7-.2l3.2 2.2a1.3 1.3 0 0 1 .4 1.7l-1 1.8a2.6 2.6 0 0 1-2.8 1.3C10.2 20.4 3.6 13.8 2.4 6.8a2.6 2.6 0 0 1 1.3-2.8l1.8-1a1.3 1.3 0 0 1 1.7.4z"/></svg></span><span id="call-no-t">거절</span></button>
+      <button type="button" class="call-b yes" id="call-yes"><span class="call-i" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7.2 3.4 9.4 6.6a1.3 1.3 0 0 1-.2 1.7L7.6 9.7a13 13 0 0 0 6.7 6.7l1.4-1.6a1.3 1.3 0 0 1 1.7-.2l3.2 2.2a1.3 1.3 0 0 1 .4 1.7l-1 1.8a2.6 2.6 0 0 1-2.8 1.3C10.2 20.4 3.6 13.8 2.4 6.8a2.6 2.6 0 0 1 1.3-2.8l1.8-1a1.3 1.3 0 0 1 1.7.4z"/></svg></span><span id="call-yes-t">받기</span></button>
+    </div>
+  </div>
+</dialog>
+
+<div class="newsflash" id="newsflash" hidden>
+  <article class="nf-paper" aria-labelledby="nf-h">
+    <p class="nf-tag" aria-hidden="true">속보</p>
+    <p class="nf-k" id="nf-k"></p>
+    <h2 class="nf-h" id="nf-h"></h2>
+    <p class="nf-s" id="nf-s"></p>
+    <p class="nf-hint">누르면 넘어갑니다</p>
+  </article>
+</div>
+
 <dialog id="dlg-ending" class="full" aria-labelledby="end-h">
   <div class="end">
     <div class="end-body">
@@ -359,6 +395,7 @@
         <p class="clip-d" id="clip-d"></p>
         <h3 id="clip-h"></h3>
         <p class="clip-s" id="clip-s"></p>
+        <p class="clip-b" id="clip-b" hidden></p>
       </figure>
       <div class="story" id="end-story"></div>
       <section class="praise" id="end-praise" aria-labelledby="praise-h" hidden>
@@ -404,7 +441,7 @@
         <div id="end-qs"></div>
       </section>
       <section>
-        <h3>실제 사건의 판결</h3>
+        <h3 id="end-actual-h">실제 사건의 판결</h3>
         <ol class="timeline actual" id="end-actual"></ol>
       </section>
       <section>
@@ -456,8 +493,9 @@
       <h3 id="g-play-h">재판 진행</h3>
       <ol class="rules">
         <li>가운데 공판기록에서 사건의 개요, 당사자 관계, 증거의 여부와 상태(최상·상·하)를 확인합니다.</li>
-        <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 그중 하나는 판단을 흐리는 질문입니다.</li>
+        <li>검사와 변호인에게 각각 세 질문 중 두 개만 할 수 있습니다. 그중 하나는 판단을 흐리는 질문입니다. 어떤 답변에는 질문하지 않은 덤 정보가 붙어 있습니다. 판단을 흐리는 정보는 아니니 참고하세요.</li>
         <li>오른쪽 아래 ‘최종 판결’에서 다섯 가지 주문 중 하나를 선고합니다. 선고 한 번이 한 달 근무이고, 그달 봉급이 재산에 더해집니다.</li>
+        <li>재판 도중에 뜻밖의 연락이 올 수도 있습니다. 어떻게 응하느냐에 따라 재판의 결말이 달라집니다.</li>
       </ol>
     </section>
 
@@ -477,7 +515,7 @@
         <thead><tr><th scope="col">결과</th><th scope="col">봉급·재산</th><th scope="col">인사</th><th scope="col">명성</th></tr></thead>
         <tbody id="g-rules"></tbody>
       </table></div>
-      <p class="g-lead g-after">명성은 가장 최근 판결로 정해지고 로비의 판사 정보에 나옵니다. 탄핵으로 내려간 재판부는 이미 끝낸 곳이라, 그곳에서 재판을 하나 더 끝내면 다시 올라갑니다. 탄핵을 받은 판결로는 승진하지 않습니다.</p>
+      <p class="g-lead g-after">명성은 가장 최근 판결로 정해지고 로비의 소속 카드에 나옵니다. 중징계로 내려간 자리는 이미 끝낸 곳이라, 그곳에서 재판을 하나 더 끝내면 다시 올라갑니다. 서울북부지방법원 형사3부는 더 내려갈 곳이 없어 승진대상자에서 제외되고, 다음 승진 심사 한 번에서 빠집니다. 중징계를 받은 판결로는 승진하지 않습니다.</p>
     </section>
 
     <section aria-labelledby="g-div-h">
@@ -528,6 +566,7 @@
 <script src="js/career.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/cases/case01-boramae.js"></script>
+<script src="js/cases/case02-actor.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
