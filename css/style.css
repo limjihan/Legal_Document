@@ -793,8 +793,24 @@ dialog.call[data-kind=caught] .call-b.yes{background:#e5484d;color:#fff}
   dialog.call .call-av,dialog.call .call-i,.newsflash .nf-paper,.newsflash .nf-tag{animation:none!important;transition:none!important}
 }
 
-/* 양형 사정: questions about remorse, petitions or obstruction rather than the evidence */
-.tagk.circ{background:#e6eef6;color:#1f3d5c;border:1px solid #5b7fa3}
+/* 결정적 증거: asking makes the prosecutor or the defense submit new evidence, added to the record */
+.tagk.deci{background:#1f3d5c;color:#fff;border:1px solid #1f3d5c}
+.ex-sub{margin:0;display:grid;gap:8px;padding:10px 12px;border:1px solid #6f93b8;border-radius:10px;background:rgba(111,147,184,.16)}
+.ex-sub-k{margin:0;font:700 13px/1.5 var(--sans);color:#cfe0f1}
+.ex-sub-k::before{content:"증거 제출";display:inline-block;margin-right:8px;padding:0 7px;border-radius:4px;background:#6f93b8;color:#0f1d2b;font-size:12px;line-height:1.7}
+.ex-sub .chip{border-color:#6f93b8}
+.ev tr.sub td{background:#f2f6fa}
+.ev-by{display:block;width:max-content;margin-top:4px;padding:0 6px;border:1px solid #5b7fa3;border-radius:4px;color:#1f3d5c;font:700 11.5px/1.6 var(--sans);white-space:nowrap}
+.rq-s{margin:8px 0 0;padding:8px 10px;border-left:3px solid #5b7fa3;background:#f2f6fa;font-size:14.5px;line-height:1.6}
+.rq-s b{margin-right:6px;color:#1f3d5c}
+.tab-new{padding:0 7px;border-radius:99px;background:#6f93b8;color:#0f1d2b;font-size:12px;font-weight:700;line-height:1.7}
+.tab-new[hidden]{display:none}
+.finals{display:grid;gap:10px;margin:0;font:15px/1.7 var(--sans)}
+.finals div{padding:10px 14px;border-left:3px solid var(--ink);background:#f7f4f0}
+.finals dt{font-weight:700}
+.finals dd{margin:2px 0 0;font:16px/1.75 var(--serif);color:var(--ink)}
+.finals dd::before{content:"“"}
+.finals dd::after{content:"”"}
 
 /* 승진 청탁하기: the red button under the defense questions while the judge is held back */
 .q.promo-q{border-color:#ff8a80;background:var(--seal);color:#fff;font-weight:700;animation:promo-pulse 2.4s ease-out 3}
@@ -873,4 +889,69 @@ dialog.bribe[data-stage=fail] .br-res{border:1px solid var(--seal);background:#f
 
 @media (prefers-reduced-motion:reduce){
   .q.promo-q,.m.typing i{animation:none!important}
+}
+
+/* 합의실: deliberation with the two associate judges before a panel case is pronounced */
+dialog.panel{width:min(640px,calc(100% - 24px));border-radius:14px;background:#f6f1ea;color:var(--ink);overflow:hidden}
+.pn{display:flex;flex-direction:column;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+.pn-top{padding:18px 22px 14px;background:var(--wood);color:var(--on);border-bottom:3px double #c9a45c}
+.pn-k{margin:0;font:700 13px/1.4 var(--sans);letter-spacing:.2em;color:#c9a45c}
+.pn-top h2{margin:2px 0 0;font:900 clamp(22px,4vw,28px)/1.25 var(--serif)}
+.pn-sub{margin:6px 0 0;font-size:14px;line-height:1.6;color:var(--on2)}
+.pn-judges{list-style:none;margin:0;padding:14px 16px 4px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pj{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto auto;align-items:center;gap:6px 10px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff}
+.pj-av{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--wood2);color:var(--on);font:900 18px/1 var(--serif)}
+.pj-id{margin:0;display:grid;padding-right:52px}
+.pj-id b{font:900 17px/1.3 var(--serif)}
+.pj-id span{font-size:12.5px;line-height:1.45;color:var(--ink2)}
+.pj-meter{grid-column:1/-1;height:10px;border-radius:99px;background:#efcfcc;overflow:hidden}
+.pj-yes{display:block;width:0;height:100%;border-radius:99px;background:#2f7d55;transition:width .6s ease-out}
+.pj-num{grid-column:1/-1;margin:0;display:flex;justify-content:space-between;gap:8px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.pj-num b{color:#246345}
+.pj-num span{color:var(--seal)}
+.pj-vote{position:absolute;top:10px;right:10px;padding:1px 9px;border:2px solid;border-radius:6px;font:900 15px/1.3 var(--serif);font-style:normal;transform:rotate(-8deg)}
+.pj-vote.yes{color:#246345}
+.pj-vote.no{color:var(--seal)}
+.pn-log{flex:1 1 auto;min-height:150px;overflow-y:auto;list-style:none;margin:0;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.pn-log .m.them{border:1px solid var(--rule);background:#fff;color:var(--ink)}
+.pn-log .m.me{background:var(--wood2);color:var(--on)}
+.m-who{display:block;font:700 12px/1.4 var(--sans);color:var(--ink2)}
+.pn-log .m.sys{background:rgba(23,18,14,.07);color:var(--ink2)}
+.pn-log .m.sys.up{background:#e3f1e8;color:#1f5a3c}
+.pn-log .m.sys.pass{background:#2f7d55;color:#fff;font-weight:700}
+.pn-log .m.sys.fail{background:var(--seal);color:#fff;font-weight:700}
+.pn-act{padding:10px 16px 14px;border-top:1px solid var(--rule);background:#fff}
+.pn-left{margin:0 0 8px;font:700 13.5px/1.4 var(--sans);color:var(--ink2)}
+.pn-moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pn-m{display:grid;align-content:start;gap:2px;min-height:58px;padding:8px 10px;border:1.5px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);text-align:left;cursor:pointer}
+.pn-m b{font:700 15px/1.35 var(--sans)}
+.pn-m span{font-size:12.5px;line-height:1.4;color:var(--ink2)}
+.pn-m:hover:not(:disabled){background:#faf7f3}
+.pn-m:disabled{cursor:default;opacity:.5}
+.pn-m.used{border-style:dashed}
+.pn-foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:10px}
+.pn-foot .plain,.pn-foot .primary{min-height:46px}
+dialog.panel:not([data-stage=talk]) .pn-moves{display:none}
+.v-panel{border-color:#5b7fa3;background:#eef3f8;color:#1f3d5c}
+.ord-min{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--seal);background:#fdf0f0;font-size:15px;line-height:1.6}
+.end-min{margin-top:12px!important;padding:10px 14px;border:1px dashed var(--rule);border-radius:6px;font-size:15px}
+.end-min b{display:block;margin-bottom:4px;font:700 14px/1.5 var(--sans);color:var(--ink2)}
+@media (max-width:520px){
+  .pn-top{padding:14px 16px 12px}
+  .pn-judges{gap:8px;padding:10px 10px 2px}
+  .pj{gap:4px 8px;padding:8px 10px}
+  .pj-av{width:32px;height:32px;font-size:15px}
+  .pj-id{padding-right:40px}
+  .pj-id b{font-size:16px}
+  .pj-id span{display:none}
+  .pj-vote{top:5px;right:5px;padding:0 6px;font-size:12px}
+  .pn-log{padding:10px}
+  .pn-act{padding:8px 10px 12px}
+  .pn-m{min-height:48px;padding:6px 8px}
+  .pn-m b{font-size:14px}
+  .pn-m span{display:none}
+  .pn-m.used span{display:block}
+}
+@media (prefers-reduced-motion:reduce){
+  .pj-yes{transition:none}
 }
