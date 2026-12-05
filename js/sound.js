@@ -11,7 +11,8 @@ window.LD_SOUND = (() => {
   const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const KEY = 'ld-sound';
   const clampVol = v => { v = Number(v); return Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : 70; };
-  const pref = { vol: 70, on: true };
+  const DEFAULT = { vol: 70, on: true };
+  const pref = Object.assign({}, DEFAULT);
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (d && typeof d === 'object') { pref.vol = clampVol(d.vol); pref.on = d.on !== false; }
@@ -398,6 +399,13 @@ window.LD_SOUND = (() => {
     run();
   }
 
+  /* 처음 설정(소리 켜짐, 70%)으로 되돌리고 저장한 설정을 지운다 */
+  function reset() {
+    setVol(DEFAULT.vol);
+    setOn(DEFAULT.on);
+    try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ }
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) { if (ctx.state === 'running') ctx.suspend(); }
@@ -441,6 +449,7 @@ window.LD_SOUND = (() => {
     unlock,
     mode: setMode,
     setVol,
+    reset,
     setOn,
     gavel,
     sting,

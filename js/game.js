@@ -1372,8 +1372,10 @@
     $('#set-note').textContent = notes.join(' ');
     $('#t-music').hidden = !(SOUND.supported && st.on && locked);
   }
-  /* 코드 입력: 관리자 코드를 넣고 엔터를 누르면 관리자 계정이 된다. 공백은 무시하고 ‘관리자코드’ 없이 숫자만 넣어도 된다. */
+  /* 코드 입력: 관리자 코드를 넣고 엔터를 누르면 관리자 계정이 된다. 공백은 무시하고 ‘관리자코드’ 없이 숫자만 넣어도 된다.
+     초기화 코드를 넣으면 이 브라우저에 저장한 것을 모두 지우고 처음 온 사람의 상태로 돌아간다. */
   const ADMIN_CODES = ['관리자코드5678', '5678'];
+  const RESET_CODES = ['초기화345'];
   const codeOf = v => String(v == null ? '' : v).normalize('NFC').replace(/\s+/g, '');
   function syncCode(msg, kind) {
     const on = !!CAREER.profile().admin, m = $('#code-msg');
@@ -1391,12 +1393,33 @@
   function submitCode() {
     const inp = $('#code-in'), v = codeOf(inp.value);
     if (!v) { syncCode('코드를 입력해 주세요.', 'err'); inp.focus(); return; }
+    if (RESET_CODES.includes(v)) { wipeAll(); return; }
     if (!ADMIN_CODES.includes(v)) { syncCode('맞지 않는 코드입니다.', 'err'); inp.select(); return; }
     inp.value = '';
     if (CAREER.profile().admin) { syncCode('이미 관리자 계정입니다.', 'ok'); return; }
     CAREER.setAdmin(true);
     afterAdmin();
     syncCode('관리자 계정이 되었습니다. 3부~1부의 모든 재판이 열리고, 끝낸 재판도 바로 다시 할 수 있습니다.', 'ok');
+  }
+  /* 초기화: 경력(이름·자리·재산·명성·재판 기록·관리자 계정), 모은 엔딩, 소리와 애니메이션 설정까지
+     이 게임이 이 브라우저에 저장한 것(ld-로 시작하는 키)을 모두 지우고 타이틀로 돌아간다. 되돌릴 수 없다. */
+  function wipeAll() {
+    closeAll();   // 열려 있던 창의 마무리(뒷돈·합의 등)가 먼저 끝나야 그 결과까지 지울 수 있다
+    CAREER.wipe();
+    SOUND.reset();
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('ld-')) keys.push(k); }
+      keys.forEach(k => localStorage.removeItem(k));
+    } catch (e) { /* 저장소를 쓸 수 없는 환경 */ }
+    anim.intro = true;
+    document.documentElement.classList.remove('no-intro');
+    clearTimeout(ringTimer);
+    pick = null;
+    start({});
+    openSettings();
+    $('#code-in').focus();
+    syncCode('모든 기록을 지웠습니다. 이름, 경력, 재산, 재판 기록, 모은 엔딩, 관리자 계정과 설정이 처음 상태로 돌아갔습니다.', 'ok');
   }
   function adminOff() {
     CAREER.setAdmin(false);

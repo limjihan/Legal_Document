@@ -240,6 +240,13 @@ window.LD_CAREER = (() => {
     return P.admin;
   }
 
+  /* 초기화: 이름, 법원과 재판부, 재산, 명성, 재판 기록, 약속, 관리자 계정을 모두 지우고 처음 온 사람으로 되돌린다 */
+  function wipe() {
+    P = clean(null);
+    undo = null;
+    try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ }
+  }
+
   function today() {
     const d = new Date();
     return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
@@ -339,7 +346,7 @@ window.LD_CAREER = (() => {
 
   return {
     COURTS, DIVS, SLOTS, COOL, START, RULES, ENDINGS, FAME, FAME_NONE, NAME_MAX,
-    won, clock, cleanName, post, nextCourt, setName, setAdmin, apply, revise, board, progress, outlook, describe, fameLabel,
+    won, clock, cleanName, post, nextCourt, setName, setAdmin, wipe, apply, revise, board, progress, outlook, describe, fameLabel,
     cooldown, mark, marks, played: id => !!record(id),
     profile: () => Object.assign({}, P, { log: Object.assign({}, P.log), marks: Object.assign({}, P.marks) }),
     payRange: id => [pay(id, 3), pay(id, 1)]
